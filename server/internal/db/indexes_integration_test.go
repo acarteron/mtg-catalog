@@ -110,6 +110,7 @@ func TestEnsureIndexes_UniqueConstraints(t *testing.T) {
 func testMongoClient(t *testing.T, ctx context.Context) *mongo.Client {
 	t.Helper()
 	uri := os.Getenv("MONGO_URI")
+	uriFromEnv := uri != ""
 	if uri == "" {
 		uri = "mongodb://localhost:27017"
 	}
@@ -118,7 +119,10 @@ func testMongoClient(t *testing.T, ctx context.Context) *mongo.Client {
 		t.Fatalf("mongo connect: %v", err)
 	}
 	if err := client.Ping(ctx, nil); err != nil {
-		t.Skipf("mongo not available at %s: %v", uri, err)
+		if uriFromEnv {
+			t.Fatalf("mongo not available at %s (MONGO_URI was set): %v", uri, err)
+		}
+		t.Skipf("mongo not available at %s: %v (set MONGO_URI to run this integration test)", uri, err)
 	}
 	return client
 }

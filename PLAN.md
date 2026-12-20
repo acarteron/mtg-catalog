@@ -107,6 +107,13 @@ Index:
 - `state`
 - `ts`
 
+## Etat d'avancement (2026-12-21)
+
+- Phase 0 (Cadrage): fait. Mono-repo cree (`app/`, `server/`, `proto/`, `deploy/`), conventions figees dans le plan, `docs/TEST_PLAN.md` redige, skill `test-first` ajoute.
+- Phase 1 (Infra Docker): fait (smoke test). `deploy/docker-compose.yml`, `deploy/Caddyfile`, `deploy/.env.example`, `deploy/smoke.sh` et `server/Dockerfile` en place. Smoke test OK (`docker compose up -d --build` + `GET /healthz` => `{"ok":true}`).
+- Phase 2 (DB/index): en cours (partiel). Tests-first ecrits puis implementation minimale faite pour `server/internal/normalize` (unitaires verts) et `server/internal/db` (connexion Mongo + `EnsureIndexes` + test integration index/contraintes). Integration Mongo validee via conteneur Docker sur `deploy_default` (GREEN). Reste: brancher `EnsureIndexes`/connexion Mongo au demarrage API (readiness/healthcheck Mongo), validation schema Mongo (optionnel), procedure backup/restauration.
+- Phase 3+ : a faire.
+
 ## Phases
 
 ### Phase 0 - Cadrage
