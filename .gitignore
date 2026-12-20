@@ -1,0 +1,26 @@
+# env / secrets
+.env
+deploy/.env
+*.env.local
+
+# dependencies
+node_modules/
+app/.expo/
+app/dist/
+app/web-build/
+
+# build
+server/bin/
+server/tmp/
+
+# os/editor
+.DS_Store
+*.swp
+*.swo
+.idea/
+.vscode/
+
+# mongo local data
+deploy/mongo_data/
+mongo_data/
+server/api
