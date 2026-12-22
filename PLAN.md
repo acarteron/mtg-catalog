@@ -13,7 +13,7 @@ Construire une application auto-hebergee pour:
 - **Fiabilite et rapidite a l'execution avant vitesse de dev**: serveur autoritaire, contrats types (Protobuf), donnees indexees, cache local Scryfall.
 - **Client leger**: l'OCR se fait sur le telephone; le serveur gere Scryfall, cache, prix, collection, decks et parties.
 - **Auto-heberge Docker**: deploiement reproductible via `docker compose`.
-- **Identification carte fiable**: priorite a `set + collector_number (+ lang)`; le nom sert de fallback. L'identifiant stable est `scryfall_id`.
+- **Identification carte fiable**: priorite a `set + collector_number (+ lang)`; le nom sert de fallback. L'identifiant stable est `scryfall_id` (une impression dans une langue); `oracle_id` identifie la carte toutes editions confondues.
 - **Pas de moteur de regles MTG complet**: le mode jeu est une sandbox manuelle (les joueurs appliquent les regles). Thalweg peut servir pour de l'aide/IA explicable (directives), pas pour valider la legalite des coups MTG.
 - **Test-first a chaque etape**: avant tout code de comportement, ecrire/mettre a jour les tests (voir `docs/TEST_PLAN.md`), les lancer et constater l'echec attendu (RED), puis implementer le minimum pour passer au vert (GREEN), puis refactorer. Le scaffolding pur est cadre par un smoke test (build/healthcheck). Pas de reseau Scryfall reel en test auto, horloge/RNG injectables, Mongo de test jetable.
 
@@ -26,7 +26,7 @@ Construire une application auto-hebergee pour:
   - WebSocket binaire + Protobuf pour le temps reel (jeu).
 - **DB**: MongoDB (volume Docker persistant).
 - **Infra**: Caddy (TLS/HTTPS) en reverse proxy.
-- **Donnees cartes**: Scryfall (lookup, visuels officiels, prix) avec cache Mongo + import bulk pour rafraichir les prix.
+- **Donnees cartes**: Scryfall (lookup, visuels officiels, prix), import bulk quotidien `all_cards` dans Mongo (source principale: resolve, recherche, prix), API unitaire en secours.
 - **Client jeu (test)**: Unity, sur le meme protocole WebSocket binaire + Protobuf. gRPC bidi possible seulement si cible 100% native (pas web).
 
 ## Structure du repo
@@ -36,6 +36,7 @@ Construire une application auto-hebergee pour:
   /app        # Expo (mobile + web)
   /server     # Go (API + WS jeu)
   /proto      # Contrats Protobuf (jeu / events)
+  /game       # Client Unity (phase 7)
   /deploy     # docker-compose, Caddyfile, env exemples
   PLAN.md
 ```
@@ -49,17 +50,29 @@ Construire une application auto-hebergee pour:
 - `created_at`
 
 ### `cards_cache`
-- `_id` (scryfall_id) ou champ unique `scryfall_id`
+- `_id`
+- `scryfall_id` (unique), `oracle_id`
 - `name`, `printed_name`
 - `set`, `collector_number`, `lang`
 - `finishes` / infos d'edition utiles
-- `image_uris`
-- `prices` (eur, eur_foil, usd, usd_foil, etc.)
+- `image_uris` (absent a la racine pour les cartes double-face)
+- `card_faces`: `[{ name, printed_name, type_line, mana_cost, colors, image_uris }]` (si plusieurs faces)
+- `cmc`, `type_line`, `colors`, `color_identity`, `legalities` (stats et validation des decks)
+- `prices` (`eur`, `eur_foil`, `usd`, `usd_foil`, `usd_etched`; chaque prix peut etre `null`)
 - `updated_at`
 
 Index:
 - unique `{ scryfall_id: 1 }`
 - lookup `{ set: 1, collector_number: 1, lang: 1 }`
+- `{ oracle_id: 1 }`
+- index de recherche par nom pour l'autocompletion (a definir en phase 3 selon les requetes)
+
+Regles de prix (utilisees partout: detail, valeur collection, valeur deck):
+1. prix EUR de l'impression exacte pour le finish demande;
+2. sinon prix EUR de l'impression `en` de meme `set + collector_number`, meme finish, marque `estimated: true`;
+3. sinon prix `null`: la carte est exclue du total et comptee dans `unpriced_count`.
+
+Scryfall n'expose pas `eur_etched`: une carte `etched` est donc sans prix EUR (pas de substitution par `eur_foil`).
 
 ### `user_inventory`
 - `_id`
@@ -67,15 +80,20 @@ Index:
 - `scryfall_id`
 - `quantity`
 - `condition` (`NM`, `LP`, `MP`, `HP`, `DMG`)
-- `language`
+- `language`: langue physique de l'exemplaire. Egale a `lang` de la carte, sauf si Scryfall n'a pas d'entree dans cette langue (on reference alors l'impression `en`)
 - `finish` (`nonfoil`, `foil`, `etched`, ...)
 - `purchase_price_eur` (optionnel)
 - `tags` (optionnel)
+- `applied_ops`: dernieres cles d'idempotence appliquees (liste bornee)
 - `created_at`, `updated_at`
 
 Index:
 - unique `{ user_id: 1, scryfall_id: 1, finish: 1, condition: 1, language: 1 }`
 - liste `{ user_id: 1, updated_at: -1 }`
+
+Regles d'ecriture:
+- `POST` ajoute `quantity` a la ligne de la variante (creee si absente). L'en-tete `Idempotency-Key` est obligatoire: l'increment et l'enregistrement de la cle dans `applied_ops` se font dans la meme ecriture atomique du document (pas de transaction, Mongo etant en standalone).
+- `PATCH` fixe des valeurs absolues (rejouable sans effet de bord). Si le changement d'etat/finish/langue tombe sur une variante existante: erreur 409 avec l'id de la ligne existante, pas de fusion implicite.
 
 ### `decks`
 - `_id`
@@ -88,30 +106,41 @@ Index:
 Index:
 - `{ user_id: 1, updated_at: -1 }`
 
+### `games` (phase jeu)
+- `_id` (game_id)
+- `players`: `[{ user_id, seat, deck }]` (`deck`: copie figee au chargement)
+- `status` (`waiting`, `active`, `finished`)
+- `created_at`, `updated_at`
+
+Index:
+- `{ "players.user_id": 1, updated_at: -1 }`
+
 ### `game_events` (phase jeu)
 - `game_id`
 - `seq` (monotone par partie)
-- `event_id` (unique)
+- `event_id` (unique, genere par le serveur)
+- `client_cmd_id` (genere par le client; absent pour un event d'origine serveur)
 - `type`
-- `payload`
+- `payload` (complet, jamais envoye tel quel aux clients)
 - `ts`
 - `actor_id`
 
 Index:
 - unique `{ game_id: 1, seq: 1 }`
 - unique `{ game_id: 1, event_id: 1 }`
+- unique partiel `{ game_id: 1, actor_id: 1, client_cmd_id: 1 }` quand `client_cmd_id` existe (une commande produit un seul event)
 
 ### `game_snapshots` (phase jeu)
 - `game_id`
 - `seq`
-- `state`
+- `state` (complet, cote serveur uniquement)
 - `ts`
 
-## Etat d'avancement (2026-12-21)
+## Etat d'avancement (2026-12-22)
 
 - Phase 0 (Cadrage): fait. Mono-repo cree (`app/`, `server/`, `proto/`, `deploy/`), conventions figees dans le plan, `docs/TEST_PLAN.md` redige, skill `test-first` ajoute.
 - Phase 1 (Infra Docker): fait (smoke test). `deploy/docker-compose.yml`, `deploy/Caddyfile`, `deploy/.env.example`, `deploy/smoke.sh` et `server/Dockerfile` en place. Smoke test OK (`docker compose up -d --build` + `GET /healthz` => `{"ok":true}`).
-- Phase 2 (DB/index): en cours (partiel). Tests-first ecrits puis implementation minimale faite pour `server/internal/normalize` (unitaires verts) et `server/internal/db` (connexion Mongo + `EnsureIndexes` + test integration index/contraintes). Integration Mongo validee via conteneur Docker sur `deploy_default` (GREEN). Reste: brancher `EnsureIndexes`/connexion Mongo au demarrage API (readiness/healthcheck Mongo), validation schema Mongo (optionnel), procedure backup/restauration.
+- Phase 2 (DB/index): fait. Connexion Mongo et index au demarrage, `/healthz` lie a Mongo (503 si Mongo est arrete), secret JWT obligatoire, API liee a `127.0.0.1`, sauvegarde quotidienne et restauration testees (`deploy/test.sh`, `deploy/smoke.sh`). Validation de schema Mongo non retenue: les donnees sont validees par l'API.
 - Phase 3+ : a faire.
 
 ## Phases
@@ -134,6 +163,7 @@ Index:
 - Caddy reverse proxy TLS (HTTPS obligatoire pour mobile/web).
 - Variables d'env (`MONGO_URI`, `JWT_SECRET`, `SCRYFALL_USER_AGENT`, etc.).
 - Healthcheck API (`/healthz`), restart policy.
+- API joignable de l'exterieur uniquement via Caddy (port `8080` lie a `127.0.0.1`).
 - Mongo non expose publiquement, volume persistant `./mongo_data`.
 
 **Tests first (avant implementation)**:
@@ -148,7 +178,7 @@ Index:
 - Creer les collections et la validation de schema (si utile).
 - Creer les index au demarrage de l'API.
 - Definir les regles de normalisation (`set` lowercase, langue, finish, condition).
-- Mettre en place sauvegarde Mongo planifiee + procedure de restauration testee.
+- Mettre en place sauvegarde Mongo planifiee + procedure de restauration testee (avant toute donnee reelle).
 
 **Tests first (avant implementation)**:
 - Ecrire tests integration Mongo: creation des index attendus + contraintes d'unicite (users, cards_cache, user_inventory, game_events).
@@ -161,18 +191,25 @@ Index:
 **But**: coeur metier testable sans UI.
 - Auth:
   - `POST /api/auth/register`
-  - `POST /api/auth/login` (JWT)
+  - `POST /api/auth/login` (JWT avec expiration)
+  - multi-utilisateur; inscription sur invitation (`REGISTRATION_INVITE_CODE`, inscription fermee si absent)
+  - rate limit sur `register`/`login`, CORS strict (origines configurees)
+- Import bulk Scryfall (a faire en premier):
+  - `all_cards` (toutes les langues; `default_cards` est surtout en anglais), lu en streaming, ecrit par lots;
+  - upsert par `scryfall_id`, relancable sans doublon; un import interrompu laisse le cache utilisable;
+  - execution quotidienne, sert au resolve, a la recherche et aux prix.
 - Cartes:
   - `POST /api/cards/resolve` (input: `set`, `collector_number`, `lang?`, `name?`)
+  - `GET /api/cards/search` (nom, sur les donnees locales; utilise par l'ajout manuel et le deck builder)
 - Collection:
   - `GET /api/collection`
-  - `POST /api/collection` (upsert)
+  - `POST /api/collection` (ajout de quantite, `Idempotency-Key` obligatoire)
   - `PATCH /api/collection/:id`
   - `DELETE /api/collection/:id`
-  - `GET /api/collection/value`
+  - `GET /api/collection/value` (`total_eur`, `estimated_count`, `unpriced_count`)
 - Logique `resolve`:
-  - lookup cache Mongo;
-  - fallback Scryfall API (`/cards/{set}/{number}/{lang}` puis fallback);
+  - lookup Mongo (alimente par le bulk);
+  - si absent, API Scryfall `/cards/{set}/{number}/{lang}`, puis version `en` si la langue n'existe pas (signale dans la reponse);
   - validation/normalisation;
   - ecriture cache;
   - reponse avec visuel officiel + prix.
@@ -180,11 +217,10 @@ Index:
   - timeouts contextuels Mongo/Scryfall;
   - `User-Agent` Scryfall explicite;
   - rate limit sortant + retry borne;
-  - cache prix avec `updated_at`;
-  - job d'import bulk Scryfall pour rafraichir les prix (cron).
+  - fraicheur des prix visible via `updated_at`.
 
 **Tests first (avant implementation)**:
-- Ecrire tests unitaires: normalisation, resolve (cache hit/miss, fallback, erreurs), auth/JWT, upsert collection, calcul valeur.
+- Ecrire tests unitaires: normalisation, import bulk (fixture reduite), resolve (cache hit/miss, fallback, erreurs), auth/JWT, ajout idempotent, calcul valeur (prix estimes et manquants).
 - Ecrire tests integration: routes HTTP + Mongo reel, Scryfall mock HTTP (pas de reseau reel), auth/protection routes, isolation user.
 - Verifier RED par cas, puis implementer endpoint par endpoint jusqu'au GREEN.
 
@@ -192,10 +228,14 @@ Index:
 
 ### Phase 4 - Front Expo collection (sans scan)
 **But**: valider le flux metier avant OCR.
+
+**Prerequis**: hebergement et domaine decides, avec un certificat reconnu par les telephones (le certificat local de Caddy pour `localhost` ne l'est pas par defaut).
+
 - Ecrans: Login, Collection, Detail carte, Ajout manuel.
 - Flux manuel: saisie `set + numero` -> resolve -> confirmation -> ajout (quantite/etat/langue/finish).
 - TanStack Query (cache/retry/invalidation), Zustand (etat UI local).
-- Gestion reseau fragile: mutations en file d'attente/retry.
+- Gestion reseau fragile: mutations en file d'attente/retry, avec une `Idempotency-Key` creee a la saisie et conservee entre les essais.
+- Affichage des prix estimes et du nombre de cartes sans prix.
 - Version web Expo pour gestion confortable sur PC.
 
 **Tests first (avant implementation)**:
@@ -207,9 +247,12 @@ Index:
 
 ### Phase 5 - Scan photo mobile
 **But**: saisie rapide et fiable.
+
+**Prototype prealable (a faire tot, des la phase 3)**: essayer ML Kit sur une trentaine de vraies cartes (recentes, foil, francaises, anciennes sans numero imprime) et noter le taux de lecture correcte de `SET + numero`. Le resultat confirme ou modifie l'approche avant de construire l'ecran.
+
 - Ecran Scan mobile (camera + cadre).
 - OCR local ML Kit.
-- Parser prioritaire: ligne bas de carte (`SET`, `collector_number`); nom en fallback.
+- Parser prioritaire: ligne bas de carte (`SET`, `collector_number`, langue); nom en fallback, avec choix de l'edition (cas des cartes anciennes sans numero).
 - Ecran de confirmation obligatoire (OCR + carte Scryfall resolue avant ajout).
 - Fallbacks: recherche manuelle, import photo.
 - Option secours (plus tard): envoi image au serveur si OCR local echoue.
@@ -225,9 +268,9 @@ Index:
 **But**: construire et gerer des decks.
 - API CRUD decks (create/list/update/delete).
 - Ajout/retrait cartes, quantites, boards (`main/side/maybe/commander`).
-- Recherche cartes via cache/Scryfall (autocompletion).
+- Recherche cartes via `GET /api/cards/search` (autocompletion).
 - Import/export texte (format MTG Arena).
-- Validation basique par format (nombre de cartes, copies, legalite Scryfall) en avertissement.
+- Validation basique par format (nombre de cartes, copies comptees par `oracle_id`, legalite Scryfall) en avertissement.
 - Stats deck: courbe de mana, types, couleurs, valeur estimee.
 
 **Tests first (avant implementation)**:
@@ -248,10 +291,14 @@ Index:
   - applique l'action;
   - incremente `seq`;
   - journalise (`game_events`);
-  - diffuse l'event.
+  - envoie a chaque joueur sa vue de l'event.
+- Information cachee:
+  - events, snapshots et reprises passent par une projection par joueur: main adverse, ordre des bibliotheques et cartes face cachee sont masques (seuls les nombres sont visibles);
+  - un event masque garde son `seq`, pour que chaque client recoive une suite sans trou;
+  - la seed de shuffle n'est jamais envoyee; elle vient d'un generateur cryptographique en production.
 - Fiabilite:
   - ack par commande;
-  - idempotence via `event_id/client_cmd_id`;
+  - idempotence des commandes via `client_cmd_id` (index unique); deduplication cote client via `event_id`/`seq`;
   - reprise via `last_seq` ou snapshot complet;
   - ping/pong + timeouts + reconnexion;
   - snapshots periodiques.
@@ -260,10 +307,12 @@ Index:
   - Cible initiale: PC natif (Linux/Windows/macOS) pour valider l'ergonomie de table; mobile ensuite.
   - Le client Unity gere le rendu plateau/interaction; il appelle l'API Go (auth, decks) et le WS jeu.
   - Le serveur Go reste autoritaire (validation minimale, ordre des events, snapshots, reconnexion).
+  - Projet dans `/game`; logique cliente (etat, protocole) testee avec Unity Test Framework, rendu valide en smoke manuel.
+  - Avant Unity, valider le protocole de bout en bout avec un client Go minimal (celui des tests d'integration).
   - WebGL Unity possible plus tard, mais lourd; pas prioritaire pour le MVP.
 
 **Tests first (avant implementation)**:
-- Ecrire tests unitaires moteur salle: validation action, seq monotone, idempotence, replay/snapshot, shuffle seedee deterministe.
+- Ecrire tests unitaires moteur salle: validation action, seq monotone, idempotence, replay/snapshot, shuffle seedee deterministe, projection par joueur (aucune information cachee ne fuit).
 - Ecrire tests integration WS+Mongo: 2 clients, ack, diffusion, reprise `last_seq`/snapshot, deconnexion/reconnexion.
 - Ecrire tests contrat Protobuf (encode/decode + fixtures golden) avant de brancher le client.
 - Verifier RED puis GREEN par increment (protocole -> moteur -> WS -> client).
@@ -272,8 +321,8 @@ Index:
 
 ### Phase 8 - Durcissement production perso
 **But**: stabilite, securite, recuperation.
-- Auth robuste (hash, expiration JWT, rotation secret), CORS strict, rate limit.
-- Sauvegardes Mongo planifiees + test de restauration.
+- Auth: rotation du secret JWT, revue des limites posees en phase 3 (rate limit, CORS).
+- Nouveau test de restauration des sauvegardes (mises en place en phase 2) sur des donnees reelles.
 - Logs structures + metriques (latence resolve, erreurs Scryfall, WS reconnects, latence actions jeu).
 - Tests:
   - Go: unitaires/integration (resolve, cache, inventaire, protocole jeu, idempotence).
@@ -282,7 +331,7 @@ Index:
 - Observabilite Scryfall (compteurs, backoff, alertes erreurs/quota).
 
 **Tests first (avant implementation)**:
-- Ajouter d'abord les tests de securite/robustesse manquants (expiration JWT, rate limit, CORS, timeouts, retries bornes).
+- Ajouter d'abord les tests de securite/robustesse manquants (rotation du secret JWT, timeouts, retries bornes).
 - Ajouter un test de charge leger (rafale actions salle) et un smoke test backup/restauration.
 - Verifier RED puis GREEN; conserver la suite complete en non regression.
 
@@ -291,19 +340,20 @@ Index:
 ## Ordre d'execution recommande
 
 1. Phases 0 -> 1 -> 2 -> 3 -> 4 (catalogue utilisable, valeur immediate).
-2. Phase 5 (scan photo).
+2. Phase 5 (scan photo), avec le prototype OCR mene des la phase 3.
 3. Phase 6 (deck builder).
 4. Phase 7 (sandbox temps reel).
 5. Phase 8 en continu (des la phase 1 pour logs/sauvegardes de base).
 
 ## Decisions a prendre
 
-- Portee langue/foil au MVP (inventaire simple ou par variante complete).
-- Mode multi-utilisateur des le debut ou mono-utilisateur avec auth simple.
-- Hebergement: machine locale, VPS, ou NAS (impact TLS/reseau/sauvegardes).
+- Hebergement: machine locale, VPS, ou NAS (impact TLS/reseau/sauvegardes). A trancher avant la phase 4. Sur x86, verifier que le CPU supporte AVX (requis par `mongo:8`).
 
 ## Decisions prises
 
+- Inventaire par variante complete (carte, finish, etat, langue).
+- Multi-utilisateur des le debut, inscription sur invitation.
+- Import bulk Scryfall `all_cards` comme source principale des cartes et des prix.
 - Client jeu: **Unity** pour le test de la partie jeu (cible initiale PC natif), avec protocole WebSocket binaire + Protobuf vers le back-end Go.
 
 ## Notes

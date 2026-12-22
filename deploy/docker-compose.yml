@@ -22,19 +22,43 @@ services:
       API_ADDR: ":8080"
       MONGO_URI: ${MONGO_URI:-mongodb://mongo:27017}
       MONGO_DB: ${MONGO_DB:-mtg}
-      JWT_SECRET: ${JWT_SECRET:-dev-change-me}
+      JWT_SECRET: ${JWT_SECRET:?set it in deploy/.env, see .env.example}
       SCRYFALL_USER_AGENT: "${SCRYFALL_USER_AGENT:-mtg-app/0.1 (self-hosted; contact: local)}"
     depends_on:
       mongo:
         condition: service_healthy
     ports:
-      - "8080:8080"
+      # Local access only: other machines go through Caddy.
+      - "127.0.0.1:8080:8080"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 5s
+
+  backup:
+    image: mongo:8
+    restart: unless-stopped
+    init: true
+    entrypoint: ["sh", "/scripts/backup.sh", "loop"]
+    environment:
+      MONGO_URI: ${MONGO_URI:-mongodb://mongo:27017}
+      MONGO_DB: ${MONGO_DB:-mtg}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    depends_on:
+      mongo:
+        condition: service_healthy
+    volumes:
+      - ./scripts:/scripts:ro
+      - ./backups:/backups
+    healthcheck:
+      # Unhealthy when the last backup is older than 26 hours.
+      test: ["CMD-SHELL", "find /backups -name '*.archive.gz' -mmin -1560 | grep -q ."]
+      interval: 5m
+      timeout: 5s
+      retries: 1
+      start_period: 2m
 
   caddy:
     image: caddy:2

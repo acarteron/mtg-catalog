@@ -22,5 +22,6 @@ server/tmp/
 
 # mongo local data
 deploy/mongo_data/
+deploy/backups/
 mongo_data/
 server/api

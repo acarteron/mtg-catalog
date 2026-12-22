@@ -42,7 +42,8 @@ func Lang(v string) (string, error) {
 	if s == "" {
 		return "en", nil
 	}
-	if len(s) != 2 {
+	// Scryfall codes: two letters, or three ("zhs", "zht", "grc").
+	if len(s) != 2 && len(s) != 3 {
 		return "", fmt.Errorf("%w: %q", ErrInvalidLang, v)
 	}
 	for i := 0; i < len(s); i++ {

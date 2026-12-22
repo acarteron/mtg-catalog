@@ -1,12 +1,21 @@
 # Server (Go)
 
-Backend API + realtime server for the MTG app.
+Backend API, and later the realtime server, for the MTG app.
 
 ## Status
 
-Phase 0/1 bootstrap only. No behavior implemented yet (test-first workflow applies).
+Phase 2 done: configuration, Mongo connection, indexes at startup, `/healthz`, normalization rules. No business route yet (phase 3).
 
-## Planned commands
+## Commands
 
-- Run unit tests: `go test ./...`
-- Run integration tests (Mongo required): `go test -tags=integration ./...`
+- Unit tests: `go test ./...`
+- Integration tests: `../deploy/test.sh` (starts a throwaway Mongo), or `MONGO_URI=... go test -tags=integration ./...`
+
+## Settings
+
+| Variable | Default |
+|---|---|
+| `JWT_SECRET` | none, required |
+| `API_ADDR` | `:8080` |
+| `MONGO_URI` | `mongodb://localhost:27017` |
+| `MONGO_DB` | `mtg` |

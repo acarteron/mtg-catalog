@@ -17,6 +17,7 @@ Composants concernes:
 - `server/` (Go): auth, resolution carte Scryfall, cache, collection, decks, jeu temps reel.
 - `app/` (Expo/React Native/TS): ecrans, formulaires, etat client, appels API, scan/confirmation.
 - `proto/` (Protobuf): contrats de messages temps reel.
+- `game/` (Unity): logique cliente du jeu (etat, protocole); rendu en smoke manuel.
 - `deploy/` (Docker/Caddy/Mongo): demarrage stack, healthchecks, persistance.
 
 Hors perimetre MVP:
@@ -68,6 +69,10 @@ Regle: pas de changement de comportement sans test associe (sauf scaffolding pur
   - `npm test` (ou `pnpm test`) dans `app/`
   - `npm run test:ci` pour mode non interactif.
 
+### Client jeu (Unity)
+- Runner: Unity Test Framework (mode Edit pour la logique sans rendu).
+- Fixtures Protobuf partagees avec le serveur.
+
 ### Contrats / proto
 - Verification generation Protobuf: commande de generation + `git diff --exit-code` sur les fichiers generes.
 - Tests de compatibilite: fixtures de messages binaires (golden files) pour les messages critiques.
@@ -86,11 +91,12 @@ But: valider la logique pure, rapidement, sans I/O externe.
 ### 5.1 Serveur: config
 - Chargement des valeurs par defaut.
 - Parsing des durees (`JWT_EXPIRY` en duree Go ou en secondes).
-- Valeurs invalides: fallback sur defaut (comportement documente).
+- Valeurs invalides: fallback sur defaut (comportement documente), sauf secrets.
+- `JWT_SECRET` absent ou egal a un exemple connu (`dev-change-me`, `change-me`): refus de demarrer.
 
 ### 5.2 Serveur: normalisation metier
 - `set` normalise en minuscule.
-- `lang` par defaut et validation (format attendu).
+- `lang` par defaut et validation, y compris les codes Scryfall de plus de 2 lettres (`zhs`, `zht`).
 - `condition` dans l'ensemble autorise (`NM`, `LP`, `MP`, `HP`, `DMG`).
 - `finish` dans l'ensemble autorise (`nonfoil`, `foil`, `etched`, etc.).
 - Quantite > 0, devise EUR par defaut.
@@ -103,8 +109,16 @@ Avec client Scryfall mocke (interface injectee):
 - Fallback nom quand identifiants incomplets.
 - Carte introuvable: erreur 404 metier propre.
 - Reponse Scryfall invalide/incomplete: erreur explicite, pas d'ecriture cache.
-- Prix manquant: carte retournee avec prix null/absent selon contrat, sans echec.
-- Respect du mapping vers le modele `cards_cache` (`scryfall_id`, image_uris, prices, updated_at).
+- Langue indisponible: retour de la version `en`, signale dans la reponse.
+- Prix manquant: carte retournee avec prix null, sans echec.
+- Mapping vers `cards_cache`: `scryfall_id`, `oracle_id`, `cmc`, `type_line`, `colors`, `color_identity`, `legalities`, `prices`, `updated_at`.
+- Carte double-face: images lues dans `card_faces` quand `image_uris` est absent a la racine.
+
+Import bulk (fixture reduite):
+- Lecture en streaming et ecriture par lots.
+- Relance: aucun doublon, prix mis a jour.
+- Entree invalide: ignoree et comptee, l'import continue.
+- Fichier tronque: erreur remontee, donnees existantes conservees.
 
 ### 5.4 Serveur: auth
 - Hash mot de passe: hash non vide et different du mot de passe.
@@ -112,12 +126,17 @@ Avec client Scryfall mocke (interface injectee):
 - Generation JWT: claims attendus (`user_id`, expiration).
 - Validation JWT: token valide accepte, token expire refuse, signature invalide refusee.
 - Email normalise (trim/lowercase) pour eviter les doublons logiques.
+- Inscription: refusee si le code d'invitation est faux ou non configure.
 
 ### 5.5 Serveur: collection
-- Upsert: cree une ligne si variante absente.
-- Upsert: met a jour la quantite/champs si variante existante (cle unique user + scryfall_id + finish + condition + language).
+- Ajout: cree une ligne si variante absente.
+- Ajout: incremente la quantite si variante existante (cle unique user + scryfall_id + finish + condition + language).
+- Ajout sans `Idempotency-Key`: refuse.
+- `PATCH`: valeurs absolues, rejouable sans changer le resultat.
 - Suppression: refuse si ressource d'un autre utilisateur.
-- Calcul valeur collection: somme `quantity * prix` selon finish/devise, ignore proprement les prix manquants.
+- Calcul valeur collection: somme `quantity * prix` selon finish/devise.
+- Prix absent dans la langue de la carte: prix de l'impression `en` (meme set/numero/finish), compte dans `estimated_count`.
+- Aucun prix EUR (dont `etched`): exclu du total, compte dans `unpriced_count`.
 - Pagination/tri liste (`updated_at desc`) au niveau logique (si present).
 
 ### 5.6 Serveur: decks
@@ -125,7 +144,7 @@ Avec client Scryfall mocke (interface injectee):
 - Retrait carte: suppression ligne a 0.
 - Boards valides (`main`, `side`, `maybe`, `commander`) uniquement.
 - Validation format basique:
-  - limite copies (ex: 4) avec exceptions terrain de base;
+  - limite copies (ex: 4) comptee par `oracle_id` (editions et langues confondues), avec exceptions terrain de base;
   - taille deck selon format (avertissements, pas blocage dur sauf regle explicite).
 - Import/export texte Arena: round trip sur exemples valides.
 - Ligne import invalide: erreur de parsing localisee (numero de ligne/message clair).
@@ -133,7 +152,9 @@ Avec client Scryfall mocke (interface injectee):
 ### 5.7 Serveur: moteur de salle (jeu sandbox)
 - Application d'action valide: produit l'event attendu et incremente `seq`.
 - Action invalide: rejet (carte absente, zone source invalide, joueur non proprietaire selon regle sandbox).
-- Idempotence: meme `client_cmd_id`/`event_id` rejoue la meme reponse, pas de double event.
+- Idempotence: meme `client_cmd_id` du meme joueur rejoue la meme reponse, pas de double event.
+- Projection par joueur: main adverse, ordre des bibliotheques, cartes face cachee et seed absents des events, snapshots et reprises.
+- Event masque: `seq` conserve, suite sans trou pour chaque joueur.
 - Ordre deterministe: deux actions sequentielles donnent le meme etat final.
 - Reprise: calcul des events manquants depuis `last_seq`.
 - Snapshot: etat reconstruit = etat obtenu par rejeu des events.
@@ -144,7 +165,7 @@ Avec client Scryfall mocke (interface injectee):
 - Cas bruites OCR (`O/0`, `I/1`, espaces, casse): normalisation correcte.
 - Fallback nom quand numero absent.
 - Construction requete resolve: priorite `set+collector_number+lang`.
-- Calcul valeur affichee (prix manquant => affichage "indisponible").
+- Calcul valeur affichee (prix manquant => affichage "indisponible", prix estime => signale).
 - Mapping etat/finish/langue UI <-> API.
 
 ### 5.9 Front: composants/hooks
@@ -152,6 +173,7 @@ Avec client Scryfall mocke (interface injectee):
 - Ecran confirmation scan: affiche donnees OCR et carte resolue avant ajout.
 - Store/UI (Zustand): transitions d'etat (loading, erreur, confirmation).
 - Hooks TanStack Query: invalidation collection apres ajout/modif/suppression (mock API).
+- File de mutations: un nouvel essai reutilise la meme `Idempotency-Key`.
 
 ## 6. Tests d'integration
 
@@ -164,7 +186,9 @@ Environnement: API Go + MongoDB reel (conteneur), base de test vide par suite.
 - Contrainte unicite `users.email`.
 - Contrainte unicite `cards_cache.scryfall_id`.
 - Contrainte unicite variante `user_inventory`.
-- Contrainte unicite `game_events (game_id, seq)` et `(game_id, event_id)`.
+- Contrainte unicite `game_events (game_id, seq)`, `(game_id, event_id)` et `(game_id, actor_id, client_cmd_id)`; plusieurs events sans `client_cmd_id` restent acceptes.
+- Ajout collection rejoue avec la meme cle, y compris en parallele et sur une ligne absente: quantite ajoutee une seule fois.
+- `PATCH` vers une variante existante: 409 avec l'id de la ligne existante, aucune ligne modifiee.
 - CRUD collection persiste et relit correctement.
 - `updated_at` mis a jour sur modification.
 - Requete liste collection utilise l'index/tri attendu (verification fonctionnelle + plan si utile).
@@ -184,11 +208,14 @@ Scryfall simule par `httptest.Server` (pas d'appel reseau reel).
 - Route protegee sans token: 401.
 - Route protegee avec token invalide/expire: 401.
 - Route protegee avec token valide: 200.
+- Rate limit sur `register`/`login`: 429 au-dela du seuil.
+- CORS: origine non configuree refusee.
 - Isolation utilisateur: un user ne lit/modifie pas l'inventaire d'un autre.
 
 ### 6.4 Jeu temps reel (WebSocket + Mongo)
 - Connexion WS, creation salle, join second joueur.
-- Commande valide: event diffuse aux deux clients, `seq` monotone.
+- Commande valide: event recu par les deux clients selon leur vue, `seq` monotone.
+- Pioche: le joueur voit la carte, l'adversaire voit seulement le changement de nombre (verifie sur les octets recus, reprise et snapshot compris).
 - Ack de commande recu par l'emetteur.
 - Idempotence: renvoi meme commande => pas de doublon en base.
 - Reconnexion avec `last_seq`: rattrapage des events manquants.
@@ -203,7 +230,9 @@ Scryfall simule par `httptest.Server` (pas d'appel reseau reel).
 
 ### 6.6 Deploiement local (smoke integration)
 - `docker compose up -d --build` demarre `caddy`, `api`, `mongo`.
-- `GET /healthz` retourne OK quand Mongo est pret.
+- `GET /healthz` retourne OK quand Mongo est pret, une erreur quand Mongo est arrete.
+- Acces via Caddy en HTTPS; port `8080` non joignable depuis une autre machine.
+- Sauvegarde puis restauration sur une base vide: donnees identiques.
 - Persistance: donnees conservees apres redemarrage des conteneurs.
 - Mongo non expose publiquement (port non mappe sur l'hote, sauf profil debug explicite).
 
@@ -233,7 +262,7 @@ Resultat: collection et valeur totale mises a jour correctement.
 
 #### F4 - Valeur de collection
 1. Ajouter plusieurs variantes (foil/nonfoil, prix connu/manquant).
-Resultat: total calcule correctement, prix manquants ignores sans erreur.
+Resultat: total calcule correctement, prix estimes et cartes sans prix comptes dans la reponse.
 
 #### F5 - Gestion de deck
 1. Creer un deck.
@@ -246,7 +275,7 @@ Resultat: deck conserve, round trip coherent, stats calculees.
 2. Joueur B rejoint.
 3. Actions: shuffle, draw, move, tap, counters, changement PV.
 4. Joueur B se deconnecte puis se reconnecte.
-Resultat: etat identique des deux cotes, reprise correcte apres reconnexion.
+Resultat: vues coherentes des deux cotes (information cachee masquee), reprise correcte apres reconnexion.
 
 ### 7.2 Fonctionnels UI (front)
 
@@ -272,13 +301,14 @@ Resultat: etat identique des deux cotes, reprise correcte apres reconnexion.
 - Affichage stats (mana/types/couleurs/valeur estimee).
 
 #### U6 - Table de jeu
-- Deux clients voient les memes actions en temps reel.
+- Deux clients voient les memes actions en temps reel, sauf l'information cachee.
 - Reconnexion restaure l'etat de la partie.
 
 ### 7.3 Parcours de non regression prioritaires
 - Resolve carte: cache hit/miss, fallback, erreur upstream.
 - Unicite variante inventaire (pas de doublon).
-- Idempotence commande jeu (pas de double action).
+- Idempotence ajout collection et commande jeu (pas de double action).
+- Aucune fuite d'information cachee en partie.
 - Reprise WS apres coupure.
 - Calcul valeur collection avec prix manquants.
 
@@ -286,7 +316,8 @@ Resultat: etat identique des deux cotes, reprise correcte apres reconnexion.
 
 - Jeu de cartes fixe (fixtures JSON) couvrant:
   - carte standard;
-  - carte double-face (si supportee);
+  - carte double-face (images par face);
+  - meme carte en `fr` (sans prix) et `en` (avec prix);
   - carte sans prix EUR;
   - carte foil/nonfoil;
   - nom avec caracteres speciaux/accents;
@@ -325,10 +356,10 @@ Ordre d'execution recommande:
 
 ## 11. Matrice par phase du plan
 
-- Phase 2 (DB/index): 6.1, contraintes/index, persistance.
+- Phase 2 (DB/index): 5.1-5.2, 6.1 (contraintes/index), 6.6 (healthz, persistance, sauvegarde/restauration).
 - Phase 3 (API catalogue/collection): 5.1-5.5, 6.1-6.3, 7.1 F1-F4.
 - Phase 4 (front collection sans scan): 5.8-5.9, 7.2 U1-U3.
-- Phase 5 (scan): 5.8, 7.2 U4, tests appareil reel.
+- Phase 5 (scan): prototype OCR sur vraies cartes (des la phase 3), 5.8, 7.2 U4, tests appareil reel.
 - Phase 6 (deck builder): 5.6, 7.1 F5, 7.2 U5.
 - Phase 7 (jeu temps reel): 5.7, 6.4-6.5, 7.1 F6, 7.2 U6.
 - Phase 8 (durcissement): non regression complet + smoke deploy + backup/restauration.

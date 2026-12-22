@@ -2,48 +2,74 @@ package main
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
+
+	"github.com/acarteron/mtg/server/internal/api"
+	"github.com/acarteron/mtg/server/internal/config"
+	"github.com/acarteron/mtg/server/internal/db"
+	"go.mongodb.org/mongo-driver/v2/mongo/readpref"
 )
 
 func main() {
-	addr := env("API_ADDR", ":8080")
-
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		_, _ = w.Write([]byte(`{"ok":true}`))
-	})
-
-	srv := &http.Server{
-		Addr:              addr,
-		Handler:           mux,
-		ReadHeaderTimeout: 5 * time.Second,
-	}
-
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-
-	go func() {
-		log.Printf("api listening on %s", addr)
-		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			log.Fatalf("http serve: %v", err)
-		}
-	}()
-
-	<-ctx.Done()
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	_ = srv.Shutdown(shutdownCtx)
+	if err := run(ctx); err != nil {
+		log.Fatal(err)
+	}
 }
 
-func env(key, def string) string {
-	if v := os.Getenv(key); v != "" {
-		return v
+func run(ctx context.Context) error {
+	cfg, err := config.Load(os.Getenv)
+	if err != nil {
+		return err
 	}
-	return def
+	ln, err := net.Listen("tcp", cfg.Addr)
+	if err != nil {
+		return err
+	}
+	return serve(ctx, cfg, ln)
+}
+
+// serve prepares the database, then answers on ln until ctx ends. It closes ln.
+func serve(ctx context.Context, cfg config.Config, ln net.Listener) error {
+	defer ln.Close()
+
+	client, err := db.Connect(ctx, cfg.MongoURI)
+	if err != nil {
+		return fmt.Errorf("mongo connect: %w", err)
+	}
+	defer func() {
+		closeCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = client.Disconnect(closeCtx)
+	}()
+	if err := db.EnsureIndexes(ctx, client.Database(cfg.MongoDB)); err != nil {
+		return fmt.Errorf("mongo indexes: %w", err)
+	}
+
+	ping := func(ctx context.Context) error { return client.Ping(ctx, readpref.Primary()) }
+	srv := &http.Server{Handler: api.NewHandler(ping), ReadHeaderTimeout: 5 * time.Second}
+	failed := make(chan error, 1)
+	go func() { failed <- srv.Serve(ln) }()
+	log.Printf("api listening on %s", ln.Addr())
+
+	select {
+	case err := <-failed:
+		return fmt.Errorf("http serve: %w", err)
+	case <-ctx.Done():
+	}
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return fmt.Errorf("http shutdown: %w", err)
+	}
+	return nil
 }

@@ -31,6 +31,10 @@ func EnsureIndexes(ctx context.Context, database *mongo.Database) error {
 			Keys:    bson.D{{Key: "set", Value: 1}, {Key: "collector_number", Value: 1}, {Key: "lang", Value: 1}},
 			Options: options.Index().SetName("lookup_set_number_lang"),
 		},
+		{
+			Keys:    bson.D{{Key: "oracle_id", Value: 1}},
+			Options: options.Index().SetName("oracle_id"),
+		},
 	}); err != nil {
 		return err
 	}
@@ -71,6 +75,21 @@ func EnsureIndexes(ctx context.Context, database *mongo.Database) error {
 		{
 			Keys:    bson.D{{Key: "game_id", Value: 1}, {Key: "event_id", Value: 1}},
 			Options: options.Index().SetUnique(true).SetName("uniq_game_event"),
+		},
+		{
+			// A command sent twice is stored once. Events the server creates have no command.
+			Keys: bson.D{{Key: "game_id", Value: 1}, {Key: "actor_id", Value: 1}, {Key: "client_cmd_id", Value: 1}},
+			Options: options.Index().SetUnique(true).SetName("uniq_game_command").
+				SetPartialFilterExpression(bson.D{{Key: "client_cmd_id", Value: bson.D{{Key: "$exists", Value: true}}}}),
+		},
+	}); err != nil {
+		return err
+	}
+
+	if _, err := database.Collection("games").Indexes().CreateMany(ctx, []mongo.IndexModel{
+		{
+			Keys:    bson.D{{Key: "players.user_id", Value: 1}, {Key: "updated_at", Value: -1}},
+			Options: options.Index().SetName("player_updated"),
 		},
 	}); err != nil {
 		return err

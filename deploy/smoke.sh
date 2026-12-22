@@ -1,12 +1,6 @@
 #!/usr/bin/env sh
+# Starts the stack, then checks /healthz directly and through Caddy.
 set -eu
-
-# Smoke test Phase 1 (run as root if your user is not in the docker group)
-# RED expected now (deploy stack not scaffolded yet).
-# GREEN target:
-# - compose up -d --build succeeds
-# - GET http://localhost:8080/healthz returns 200
-
 cd "$(dirname "$0")"
 
 if docker compose version >/dev/null 2>&1; then
@@ -18,18 +12,33 @@ else
   exit 127
 fi
 
+# Without a .env, use a secret for this run only.
+if [ ! -f .env ] && [ -z "${JWT_SECRET:-}" ]; then
+  JWT_SECRET=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')
+  export JWT_SECRET
+fi
+
 $DC up -d --build
 
-i=0
-until curl -fsS http://localhost:8080/healthz >/tmp/mtg_healthz.json; do
-  i=$((i+1))
-  if [ "$i" -ge 30 ]; then
-    echo "healthcheck failed: /healthz not ready" >&2
-    $DC ps >&2 || true
-    $DC logs --tail=100 api >&2 || true
-    exit 1
-  fi
-  sleep 1
-done
-
-cat /tmp/mtg_healthz.json
+# $1: label, then the curl arguments
+check() {
+  label=$1
+  shift
+  i=0
+  until body=$(curl -fsS "$@" 2>/dev/null); do
+    i=$((i + 1))
+    if [ "$i" -ge 30 ]; then
+      echo "$label: /healthz not ready" >&2
+      $DC ps >&2 || true
+      $DC logs --tail=100 api caddy >&2 || true
+      exit 1
+    fi
+    sleep 1
+  done
+  echo "$label: $body"
+}
+check "api" http://127.0.0.1:8080/healthz
+if [ -z "${SITE_ADDRESS:-}" ] && { [ ! -f .env ] || grep -qx 'SITE_ADDRESS=localhost' .env; }; then
+  # -k: Caddy signs localhost with its own authority.
+  check "caddy (https)" -k https://localhost/healthz
+fi

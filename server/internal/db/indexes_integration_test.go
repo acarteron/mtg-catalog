@@ -4,6 +4,7 @@ package db_test
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"testing"
 	"time"
@@ -32,12 +33,15 @@ func TestEnsureIndexes_CreatesExpectedIndexes(t *testing.T) {
 	assertIndexExists(t, ctx, database, "users", "uniq_email")
 	assertIndexExists(t, ctx, database, "cards_cache", "uniq_scryfall_id")
 	assertIndexExists(t, ctx, database, "cards_cache", "lookup_set_number_lang")
+	assertIndexExists(t, ctx, database, "cards_cache", "oracle_id")
 	assertIndexExists(t, ctx, database, "user_inventory", "uniq_user_variant")
 	assertIndexExists(t, ctx, database, "user_inventory", "user_updated")
 	assertIndexExists(t, ctx, database, "decks", "user_updated")
 	assertIndexExists(t, ctx, database, "game_events", "uniq_game_seq")
 	assertIndexExists(t, ctx, database, "game_events", "uniq_game_event")
+	assertIndexExists(t, ctx, database, "game_events", "uniq_game_command")
 	assertIndexExists(t, ctx, database, "game_snapshots", "game_seq_desc")
+	assertIndexExists(t, ctx, database, "games", "player_updated")
 }
 
 func TestEnsureIndexes_UniqueConstraints(t *testing.T) {
@@ -104,6 +108,28 @@ func TestEnsureIndexes_UniqueConstraints(t *testing.T) {
 	_, err = database.Collection("game_events").InsertOne(ctx, bson.M{"game_id": "g1", "seq": 2, "event_id": "e1"})
 	if !mongo.IsDuplicateKeyError(err) {
 		t.Fatalf("expected duplicate key error for game_events event_id, got: %v", err)
+	}
+
+	// The event e1 above has no client_cmd_id. Another one without it must be accepted too.
+	events := database.Collection("game_events")
+	insert := func(seq int, actor, cmd string) error {
+		doc := bson.M{"game_id": "g1", "seq": seq, "event_id": fmt.Sprintf("cmd%d", seq), "actor_id": actor}
+		if cmd != "" {
+			doc["client_cmd_id"] = cmd
+		}
+		_, err := events.InsertOne(ctx, doc)
+		return err
+	}
+	for _, e := range []struct {
+		seq        int
+		actor, cmd string
+	}{{10, "u1", ""}, {11, "u1", ""}, {12, "u1", "c1"}, {13, "u2", "c1"}} {
+		if err := insert(e.seq, e.actor, e.cmd); err != nil {
+			t.Fatalf("event %+v should be accepted: %v", e, err)
+		}
+	}
+	if err := insert(14, "u1", "c1"); !mongo.IsDuplicateKeyError(err) {
+		t.Fatalf("expected duplicate key error for a command sent twice, got: %v", err)
 	}
 }
 

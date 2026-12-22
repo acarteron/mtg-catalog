@@ -42,8 +42,17 @@ func TestLang_NormalizesAndValidates(t *testing.T) {
 		t.Fatalf("got %q want %q", got, "fr")
 	}
 
-	if _, err := normalize.Lang("french"); err == nil {
-		t.Fatal("expected error for invalid lang")
+	// Scryfall uses three letters for some languages: Chinese, ancient Greek.
+	for _, v := range []string{"zhs", "ZHT", "grc"} {
+		if _, err := normalize.Lang(v); err != nil {
+			t.Fatalf("value %q: unexpected error: %v", v, err)
+		}
+	}
+
+	for _, v := range []string{"french", "f", "f1", "zh-"} {
+		if _, err := normalize.Lang(v); err == nil {
+			t.Fatalf("value %q: expected error", v)
+		}
 	}
 }
 

@@ -1,20 +1,49 @@
 # Deploy
 
-Docker Compose deployment for the MTG app (Caddy + API + Mongo).
+Docker Compose deployment for the MTG app: Caddy, API, Mongo and a daily backup.
 
-## Status
-
-Phase 1 test-first in progress (smoke test defined, stack not scaffolded yet).
-
-## Smoke test (Phase 1)
-
-Run as root for now (user not in docker group yet):
+## First start
 
 ```sh
-sudo sh ./deploy/smoke.sh
+cd deploy
+cp .env.example .env
+openssl rand -hex 32   # paste it as JWT_SECRET in .env
+docker compose up -d --build
 ```
 
-Expected now: RED (missing compose stack / API image / service wiring).
-Target GREEN: command succeeds and prints `/healthz` JSON with `"ok":true`.
+The API refuses to start without a real `JWT_SECRET`. It listens on `127.0.0.1:8080` only: other machines go through Caddy (HTTPS).
 
-Note: `deploy/smoke.sh` supports `docker compose` and falls back to `docker-compose`.
+`GET /healthz` returns 200 when Mongo answers, 503 otherwise.
+
+## Tests
+
+- `./smoke.sh`: starts the stack and checks `/healthz`, directly and through Caddy. Without a `.env` it uses a secret for that run only.
+- `./test.sh`: Go integration tests, then backup and restore, in throwaway containers. It does not touch the stack or its data.
+
+## Backups
+
+The `backup` service writes one archive a day to `deploy/backups/` and keeps 14 days (`BACKUP_KEEP_DAYS`). It turns unhealthy when the last backup is older than 26 hours. Old archives are removed only after a successful backup.
+
+**These archives are on the same disk as the database.** Copy them to another machine. They contain personal data (emails, password hashes) and belong to root.
+
+One backup now:
+
+```sh
+docker compose exec backup sh /scripts/backup.sh
+```
+
+## Restore
+
+Into a separate database first, to look at it:
+
+```sh
+docker compose exec backup sh /scripts/restore.sh FILE.archive.gz mtg_check
+```
+
+Then over the real one. `--replace` drops the current database, so make a backup first:
+
+```sh
+docker compose stop api
+docker compose exec backup sh /scripts/restore.sh FILE.archive.gz --replace
+docker compose start api
+```
