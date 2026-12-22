@@ -21,7 +21,7 @@ Composants concernes:
 - `deploy/` (Docker/Caddy/Mongo): demarrage stack, healthchecks, persistance.
 
 Hors perimetre MVP:
-- moteur de regles MTG complet (la table de jeu est une sandbox manuelle);
+- moteur de regles MTG complet (la table de jeu est une sandbox manuelle; tests du moteur dans `docs/ENGINE.md` section 11);
 - tests de charge a grande echelle (on prevoit seulement des tests de charge legers);
 - certification stores mobile.
 
@@ -68,6 +68,10 @@ Regle: pas de changement de comportement sans test associe (sauf scaffolding pur
 - Execution:
   - `npm test` (ou `pnpm test`) dans `app/`
   - `npm run test:ci` pour mode non interactif.
+
+### Moteur de regles (Rust)
+- Dans `rules/`: `cargo test`, `cargo clippy --all-targets -- -D warnings`, `cargo fmt --check`.
+- Couverture des cartes: binaire `coverage` (voir `rules/README.md`), hors CI car il demande le bulk Scryfall.
 
 ### Client jeu (Unity)
 - Runner: Unity Test Framework (mode Edit pour la logique sans rendu).
@@ -174,6 +178,12 @@ Import bulk (fixture reduite):
 - Store/UI (Zustand): transitions d'etat (loading, erreur, confirmation).
 - Hooks TanStack Query: invalidation collection apres ajout/modif/suppression (mock API).
 - File de mutations: un nouvel essai reutilise la meme `Idempotency-Key`.
+
+### 5.10 Moteur de regles: parseur Oracle
+- Une ligne est comprise en entier ou refusee; aucun mot n'est ignore.
+- "it" et "that creature" designent le bon antecedent, sans creer de nouvelle cible; sans antecedent sur, refus.
+- Un mode ou une capacite accordee non compris fait refuser toute la carte.
+- Toute carte mal comprise trouvee a la relecture ajoute un test avant correction.
 
 ## 6. Tests d'integration
 
@@ -362,6 +372,8 @@ Ordre d'execution recommande:
 - Phase 5 (scan): prototype OCR sur vraies cartes (des la phase 3), 5.8, 7.2 U4, tests appareil reel.
 - Phase 6 (deck builder): 5.6, 7.1 F5, 7.2 U5.
 - Phase 7 (jeu temps reel): 5.7, 6.4-6.5, 7.1 F6, 7.2 U6.
+- Phase 7b (Horde): rejeu, regulation, partie complete contre un joueur scripte.
+- Phase 9 (moteur de regles): 5.10 et `docs/ENGINE.md` section 11.
 - Phase 8 (durcissement): non regression complet + smoke deploy + backup/restauration.
 
 ## 12. Livrables test

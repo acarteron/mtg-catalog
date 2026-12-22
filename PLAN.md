@@ -14,7 +14,8 @@ Construire une application auto-hebergee pour:
 - **Client leger**: l'OCR se fait sur le telephone; le serveur gere Scryfall, cache, prix, collection, decks et parties.
 - **Auto-heberge Docker**: deploiement reproductible via `docker compose`.
 - **Identification carte fiable**: priorite a `set + collector_number (+ lang)`; le nom sert de fallback. L'identifiant stable est `scryfall_id` (une impression dans une langue); `oracle_id` identifie la carte toutes editions confondues.
-- **Pas de moteur de regles MTG complet**: le mode jeu est une sandbox manuelle (les joueurs appliquent les regles). Thalweg peut servir pour de l'aide/IA explicable (directives), pas pour valider la legalite des coups MTG.
+- **Sandbox d'abord**: le mode jeu du MVP est une sandbox manuelle (les joueurs appliquent les regles). Un moteur de regles est un chantier separe et optionnel (phase 9, `docs/ENGINE.md`), dont rien d'autre ne depend.
+- **Repartition des moteurs**: le moteur de regles dit ce qui est possible, Thalweg dit ce qui est souhaitable et pourquoi (posture, conseils), Estran compose les vagues du mode Horde. Ni Thalweg ni Estran n'arbitrent les regles.
 - **Test-first a chaque etape**: avant tout code de comportement, ecrire/mettre a jour les tests (voir `docs/TEST_PLAN.md`), les lancer et constater l'echec attendu (RED), puis implementer le minimum pour passer au vert (GREEN), puis refactorer. Le scaffolding pur est cadre par un smoke test (build/healthcheck). Pas de reseau Scryfall reel en test auto, horloge/RNG injectables, Mongo de test jetable.
 
 ## Stack cible
@@ -37,6 +38,7 @@ Construire une application auto-hebergee pour:
   /server     # Go (API + WS jeu)
   /proto      # Contrats Protobuf (jeu / events)
   /game       # Client Unity (phase 7)
+  /rules      # Moteur de regles Rust (phase 9), workspace autonome
   /deploy     # docker-compose, Caddyfile, env exemples
   PLAN.md
 ```
@@ -56,8 +58,9 @@ Construire une application auto-hebergee pour:
 - `set`, `collector_number`, `lang`
 - `finishes` / infos d'edition utiles
 - `image_uris` (absent a la racine pour les cartes double-face)
-- `card_faces`: `[{ name, printed_name, type_line, mana_cost, colors, image_uris }]` (si plusieurs faces)
-- `cmc`, `type_line`, `colors`, `color_identity`, `legalities` (stats et validation des decks)
+- `card_faces`: `[{ name, printed_name, type_line, mana_cost, colors, oracle_text, power, toughness, loyalty, image_uris }]` (si plusieurs faces)
+- `cmc`, `mana_cost`, `type_line`, `colors`, `color_identity`, `legalities` (stats et validation des decks)
+- `oracle_text`, `keywords`, `power`, `toughness`, `loyalty` (jeu et moteur de regles)
 - `prices` (`eur`, `eur_foil`, `usd`, `usd_foil`, `usd_etched`; chaque prix peut etre `null`)
 - `updated_at`
 
@@ -141,7 +144,8 @@ Index:
 - Phase 0 (Cadrage): fait. Mono-repo cree (`app/`, `server/`, `proto/`, `deploy/`), conventions figees dans le plan, `docs/TEST_PLAN.md` redige, skill `test-first` ajoute.
 - Phase 1 (Infra Docker): fait (smoke test). `deploy/docker-compose.yml`, `deploy/Caddyfile`, `deploy/.env.example`, `deploy/smoke.sh` et `server/Dockerfile` en place. Smoke test OK (`docker compose up -d --build` + `GET /healthz` => `{"ok":true}`).
 - Phase 2 (DB/index): fait. Connexion Mongo et index au demarrage, `/healthz` lie a Mongo (503 si Mongo est arrete), secret JWT obligatoire, API liee a `127.0.0.1`, sauvegarde quotidienne et restauration testees (`deploy/test.sh`, `deploy/smoke.sh`). Validation de schema Mongo non retenue: les donnees sont validees par l'API.
-- Phase 3+ : a faire.
+- Phase 3 a 8: a faire.
+- Phase 9 (moteur de regles): jalon M0 fait en avance (parseur de texte Oracle et mesure de couverture dans `rules/`). 35,3 % des cartes comprises en entier, 58,4 % en Pauper.
 
 ## Phases
 
@@ -195,7 +199,7 @@ Index:
   - multi-utilisateur; inscription sur invitation (`REGISTRATION_INVITE_CODE`, inscription fermee si absent)
   - rate limit sur `register`/`login`, CORS strict (origines configurees)
 - Import bulk Scryfall (a faire en premier):
-  - `all_cards` (toutes les langues; `default_cards` est surtout en anglais), lu en streaming, ecrit par lots;
+  - `all_cards` (toutes les langues; `default_cards` est surtout en anglais), lu en streaming (fichier JSONL compresse, champ `jsonl_download_uri`), ecrit par lots;
   - upsert par `scryfall_id`, relancable sans doublon; un import interrompu laisse le cache utilisable;
   - execution quotidienne, sert au resolve, a la recherche et aux prix.
 - Cartes:
@@ -303,6 +307,8 @@ Index:
   - ping/pong + timeouts + reconnexion;
   - snapshots periodiques.
 - Actions sandbox: creer/rejoindre salle, charger deck, shuffle (seed serveur), draw, move, tap/untap, counters, points de vie, de/piece, chat, undo limite (optionnel).
+- Actions explicites de tour: joueur actif, numero de tour, phase, fin de tour, declaration d'attaquants et de bloqueurs, degats, passer. Le serveur les diffuse sans verifier les regles; le mode Horde et Thalweg en ont besoin.
+- Chaque salle declare son moteur (`sandbox` seul au depart), pour pouvoir ajouter `rules` sans changer le protocole existant.
 - Client jeu MVP: **Unity (decision prise pour test)**.
   - Cible initiale: PC natif (Linux/Windows/macOS) pour valider l'ergonomie de table; mobile ensuite.
   - Le client Unity gere le rendu plateau/interaction; il appelle l'API Go (auth, decks) et le WS jeu.
@@ -318,6 +324,21 @@ Index:
 - Verifier RED puis GREEN par increment (protocole -> moteur -> WS -> client).
 
 **Sortie**: 2 joueurs jouent en sandbox, se reconnectent, retrouvent l'etat, invariants temps reel couverts par tests.
+
+### Phase 7b - Mode Horde (optionnel)
+**But**: jouer seul ou en cooperation contre un adversaire automatique, sans moteur de regles.
+- Processus Rust separe, connecte en WebSocket comme un joueur; il ne recoit que sa vue.
+- La horde revele ses cartes, les pose et attaque a chaque tour. Les joueurs resolvent les effets particuliers.
+- Thalweg regle la pression (accelerer, laisser souffler) et l'explique aux joueurs.
+- Estran compose les vagues. A verifier d'abord: ignorer la route et compter en tours plutot qu'en temps. Si cela s'adapte mal, un deck de horde melange suffit.
+- Prerequis avant distribution: licence d'Estran decidee.
+
+**Tests first (avant implementation)**:
+- Ecrire tests de rejeu: meme graine et memes actions donnent les memes vagues et les memes explications.
+- Ecrire tests de regulation: une perte de PV rapide fait baisser la pression.
+- Ecrire test integration: une partie complete contre un joueur scripte.
+
+**Sortie**: une partie Horde se joue de bout en bout et se rejoue a l'identique.
 
 ### Phase 8 - Durcissement production perso
 **But**: stabilite, securite, recuperation.
@@ -337,13 +358,24 @@ Index:
 
 **Sortie**: service auto-heberge stable, sauvegarde, diagnosticable, suite de non regression en place.
 
+### Phase 9 - Moteur de regles (optionnel)
+**But**: appliquer les regles MTG pour un ensemble de cartes supporte.
+- Conception, jalons M0 a M6, tests et risques: `docs/ENGINE.md`.
+- Une carte est comprise en entier ou refusee; elle reste jouable en sandbox.
+- Decks Pauper en premier (meilleure couverture mesuree).
+- Forge sert de reference de comparaison, et de solution de repli si le point de decision apres M3 est negatif.
+- Le bot adversaire vient ensuite: coups legaux fournis par le moteur, posture donnee par Thalweg.
+
+**Sortie**: deux joueurs finissent une partie avec des decks supportes, regles appliquees par le moteur.
+
 ## Ordre d'execution recommande
 
 1. Phases 0 -> 1 -> 2 -> 3 -> 4 (catalogue utilisable, valeur immediate).
 2. Phase 5 (scan photo), avec le prototype OCR mene des la phase 3.
 3. Phase 6 (deck builder).
 4. Phase 7 (sandbox temps reel).
-5. Phase 8 en continu (des la phase 1 pour logs/sauvegardes de base).
+5. Phase 7b (mode Horde), puis phase 9 (moteur de regles), toutes deux optionnelles.
+6. Phase 8 en continu (des la phase 1 pour logs/sauvegardes de base).
 
 ## Decisions a prendre
 
@@ -353,6 +385,7 @@ Index:
 
 - Inventaire par variante complete (carte, finish, etat, langue).
 - Multi-utilisateur des le debut, inscription sur invitation.
+- Moteur de regles en Rust, alimente par un parseur du texte Oracle anglais; Forge en reference.
 - Import bulk Scryfall `all_cards` comme source principale des cartes et des prix.
 - Client jeu: **Unity** pour le test de la partie jeu (cible initiale PC natif), avec protocole WebSocket binaire + Protobuf vers le back-end Go.
 
@@ -360,4 +393,4 @@ Index:
 
 - Les prix Scryfall sont des prix de marche par edition/finish, pas des prix ajustes selon l'etat. L'etat est stocke pour la gestion de collection.
 - Respecter les conditions d'usage Scryfall: User-Agent identifie, requetes raisonnables, cache.
-- Pour un "moteur de regles MTG complet", l'integration d'un moteur existant ou un developpement maison serait un projet separe beaucoup plus lourd; hors MVP.
+- Le moteur de regles est hors MVP: voir `docs/ENGINE.md`.

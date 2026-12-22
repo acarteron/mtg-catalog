@@ -1,0 +1,9 @@
+# Standalone workspace: nothing here depends on the rest of the repo.
+[workspace]
+resolver = "3"
+members = ["crates/oracle"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false

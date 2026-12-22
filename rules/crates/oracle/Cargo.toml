@@ -1,0 +1,9 @@
+[package]
+name = "mtg-oracle"
+description = "Oracle text (English) to a typed rules IR. Pure and deterministic; only the coverage binary does I/O."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json = "1"
