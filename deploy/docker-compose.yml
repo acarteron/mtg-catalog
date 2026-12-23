@@ -62,8 +62,9 @@ services:
       retries: 1
       start_period: 2m
 
+  # Serves the web app and passes the rest to the API.
   caddy:
-    image: caddy:2
+    build: ../app
     restart: unless-stopped
     depends_on:
       api:

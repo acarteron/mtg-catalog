@@ -1,4 +1,30 @@
 {$SITE_ADDRESS:localhost} {
 	encode zstd gzip
-	reverse_proxy api:8080
+
+	@api path /api/* /healthz
+	handle @api {
+		reverse_proxy api:8080
+	}
+
+	handle {
+		root * /srv
+		header {
+			# Scripts from here only: a script from elsewhere could read the login token.
+			# Connections anywhere: the address of the server is a setting of the app.
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://cards.scryfall.io; connect-src 'self' http: https:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+			X-Content-Type-Options nosniff
+			Referrer-Policy no-referrer
+			Cache-Control no-cache
+		}
+		# These names change with their content.
+		@hashed path /_expo/static/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		# A missing file is a 404, any other address is a screen of the app.
+		@screen {
+			not path /_expo/* /assets/*
+			not file
+		}
+		rewrite @screen /index.html
+		file_server
+	}
 }

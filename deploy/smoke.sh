@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# Starts the stack, then checks /healthz directly and through Caddy.
+# Starts the stack, then checks /healthz directly and through Caddy, and the web app.
 set -eu
 cd "$(dirname "$0")"
 
@@ -28,7 +28,7 @@ check() {
   until body=$(curl -fsS "$@" 2>/dev/null); do
     i=$((i + 1))
     if [ "$i" -ge 30 ]; then
-      echo "$label: /healthz not ready" >&2
+      echo "$label: not ready" >&2
       $DC ps >&2 || true
       $DC logs --tail=100 api caddy >&2 || true
       exit 1
@@ -41,4 +41,5 @@ check "api" http://127.0.0.1:8080/healthz
 if [ -z "${SITE_ADDRESS:-}" ] && { [ ! -f .env ] || grep -qx 'SITE_ADDRESS=localhost' .env; }; then
   # -k: Caddy signs localhost with its own authority.
   check "caddy (https)" -k https://localhost/healthz
+  check "web app" -k -o /dev/null -w '%{http_code}' https://localhost/
 fi

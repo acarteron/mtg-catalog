@@ -1,6 +1,6 @@
 # Deploy
 
-Docker Compose deployment for the MTG app: Caddy, API, Mongo and a daily backup.
+Docker Compose deployment for the MTG app: Caddy (web app and HTTPS), API, Mongo and a daily backup.
 
 ## First start
 
@@ -12,6 +12,20 @@ docker compose up -d --build
 ```
 
 The API refuses to start without a real `JWT_SECRET`. It listens on `127.0.0.1:8080` only: other machines go through Caddy (HTTPS).
+
+The web app is at https://localhost. The browser warns once about the certificate, which Caddy signs itself; with a domain in `SITE_ADDRESS` it gets a public one. After a change in `app/`: `docker compose up -d --build caddy`.
+
+### Local network
+
+To try the app from another device at home, in `.env`:
+
+```sh
+SITE_ADDRESS=localhost, http://
+```
+
+Then `docker compose up -d`. The other device opens `http://ADDRESS_OF_THIS_MACHINE`, which is also the server address to give the app. Passwords cross the network unencrypted: only for tests, on a network you trust. A firewall may have to let port 80 through.
+
+An app served from elsewhere (development server, another machine) can only reach this API if its origin is in `CORS_ORIGINS`.
 
 `GET /healthz` returns 200 when Mongo answers, 503 otherwise.
 
@@ -44,7 +58,7 @@ docker compose exec api /api sync
 
 ## Tests
 
-- `./smoke.sh`: starts the stack and checks `/healthz`, directly and through Caddy. Without a `.env` it uses a secret for that run only.
+- `./smoke.sh`: starts the stack and checks `/healthz`, directly and through Caddy, and the web app. Without a `.env` it uses a secret for that run only.
 - `./test.sh`: Go integration tests, then backup and restore, in throwaway containers. It does not touch the stack or its data.
 
 ## Backups

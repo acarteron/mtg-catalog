@@ -50,10 +50,15 @@ Mesure du 2026-12-23, catalogue complet: environ 180 Mo pour la base, 65 Mo par 
 - [ ] Automatiser cette copie. Les fichiers appartiennent a root.
 - [ ] Faire une restauration d'essai dans `mtg_check` (voir `deploy/README.md`).
 
-## Avant la phase 4 (application mobile et web)
+## Avant d'utiliser l'application sur telephone
+
+La version web marche deja sur la machine qui heberge le serveur: https://localhost (le navigateur demande une fois d'accepter le certificat local).
+
+Pour un essai local sur telephone, sans rien acheter: voir "Local network" dans `deploy/README.md`.
 
 - [ ] Decider de l'hebergement: machine locale, VPS ou NAS. Sur x86, le processeur doit supporter AVX: `grep -c avx /proc/cpuinfo` doit afficher plus de 0.
-- [ ] Choisir un nom de domaine et le mettre dans `SITE_ADDRESS`. Les telephones ne reconnaissent pas le certificat local de `localhost`.
+- [ ] Decider de l'acces des telephones: reseau prive (Tailscale) ou nom de domaine public.
+- [ ] Avec un domaine: le choisir et le mettre dans `SITE_ADDRESS`. Les telephones ne reconnaissent pas le certificat local de `localhost`.
 
 ## Utile des maintenant, sans bloquer
 
