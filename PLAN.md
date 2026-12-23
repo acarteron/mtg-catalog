@@ -259,6 +259,8 @@ Index:
 - Ecrans: Adresse du serveur, Login, Collection, Detail carte, Ajout manuel, Parametres.
 - Adresse du serveur: demandee au premier lancement (pre-remplie sur le web), verifiee avant d'etre gardee, modifiable dans les parametres. En changer ferme la session: le jeton d'un serveur n'est jamais envoye a un autre.
 - Langue de l'application: celle de l'appareil (francais, sinon anglais), modifiable dans les parametres. Une carte s'affiche dans la langue ou elle a ete ajoutee, texte compris. La recherche part de la langue de l'appareil.
+- Texte des cartes: symboles de mana et d'engagement dessines (images Scryfall), leur code si l'image manque.
+- Accessibilite (a faire, avant la fin de la phase 6): lecteurs d'ecran (VoiceOver, TalkBack, NVDA) avec les symboles lus dans la phrase, navigation au clavier et focus visible, contrastes, taille de texte du systeme, zones tactiles de 44 px. Deja en place: noms des champs, boutons et symboles; messages d'erreur annonces.
 - Tests en deploiement local d'abord (voir `deploy/README.md`).
 - Flux manuel: saisie `set + numero` -> resolve -> confirmation -> ajout (quantite/etat/langue/finish).
 - TanStack Query (cache/retry/invalidation). Zustand non retenu: l'etat local de React suffit.

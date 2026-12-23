@@ -184,6 +184,7 @@ Import bulk (fixture reduite):
 - Hooks TanStack Query: invalidation collection apres ajout/modif/suppression (mock API).
 - Adresse du serveur: demandee au premier lancement, refusee si rien ne repond ou si ce n'est pas un serveur MTG; en changer ferme la session et n'envoie jamais l'ancien jeton.
 - Langue: celle de l'appareil, anglais si non traduite; choix garde; le nom et le texte d'une carte ne changent pas avec la langue de l'application.
+- Symboles: texte decoupe sans perte, adresse de chaque image, nom en toutes lettres, code affiche si l'image manque.
 - Hors connexion: derniere collection lisible avec sa date, modifications refusees clairement, copie effacee a la deconnexion.
 - Nouvel essai d'un ajout: meme `Idempotency-Key`; contenu modifie: nouvelle cle.
 - Copie locale recente: remplacee des que le serveur repond, y compris dans un formulaire non modifie.

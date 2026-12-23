@@ -7,6 +7,7 @@ import { parseQuantity } from '@/lib/input';
 import { useCard, useCollection, useRemove, useUpdate } from '@/lib/queries';
 import { cardImages, cardText, type Row } from '@/lib/rows';
 import { useTexts } from '@/lib/settings';
+import { CardText } from '@/ui/card-text';
 import { Button, CardImage, Choice, Field, Label, Notice, optionsOf, styles } from '@/ui/kit';
 
 export default function Detail() {
@@ -70,8 +71,8 @@ function Line({ row }: { row: Row }) {
           {card ? <Label tone="muted">{t.priceDate(t.date(card.prices_updated_at))}</Label> : null}
           {(card ? cardText(card) : []).map((f, i) => (
             <View key={i} style={{ gap: 2 }}>
-              <Label tone="strong">{[f.type, f.mana].filter(Boolean).join('  ')}</Label>
-              {f.text ? <Label>{f.text}</Label> : null}
+              <CardText tone="strong">{[f.type, f.mana].filter(Boolean).join('  ')}</CardText>
+              {f.text ? <CardText>{f.text}</CardText> : null}
             </View>
           ))}
         </View>

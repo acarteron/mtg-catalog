@@ -1,5 +1,6 @@
 import type { Card } from '@/api/client';
 import { cleanNumber, cleanServer, cleanSet, copyLanguages, defaultFinish, parseQuantity } from '@/lib/input';
+import { splitSymbols, symbolUri } from '@/lib/symbols';
 import { cardText, matches, toRow } from '@/lib/rows';
 import { appLanguage, cardLanguage, texts } from '@/lib/texts';
 import { card, item } from '@/testing/fixtures';
@@ -37,6 +38,30 @@ describe('texts', () => {
     expect(cardLanguage('auto', { languageCode: 'zh', languageScriptCode: 'Hans' })).toBe('zhs');
     expect(cardLanguage('auto', { languageCode: 'sv' })).toBe('en');
     expect(cardLanguage('fr', { languageCode: 'de' })).toBe('fr');
+  });
+});
+
+describe('symbols', () => {
+  test('a text is cut around its symbols', () => {
+    expect(splitSymbols('Ajoutez {G}{U/P} ici')).toEqual(['Ajoutez ', { symbol: 'G' }, { symbol: 'U/P' }, ' ici']);
+    expect(splitSymbols('{3}')).toEqual([{ symbol: '3' }]);
+    expect(splitSymbols('Vol')).toEqual(['Vol']);
+    expect(splitSymbols('')).toEqual([]);
+    expect(splitSymbols('a {b c} {')).toEqual(['a {b c} {']);
+  });
+  test('address of a symbol', () => {
+    expect(symbolUri('G')).toBe('https://svgs.scryfall.io/card-symbols/G.svg');
+    expect(symbolUri('B/G/P')).toMatch(/\/BGP\.svg$/);
+    expect(symbolUri('½')).toMatch(/\/HALF\.svg$/);
+    expect(symbolUri('∞')).toMatch(/\/INFINITY\.svg$/);
+  });
+  test('a symbol in words', () => {
+    expect(texts.fr.symbol('G')).toBe('vert');
+    expect(texts.fr.symbol('T')).toBe('engager');
+    expect(texts.fr.symbol('3')).toBe('3');
+    expect(texts.en.symbol('G/W')).toBe('green or white');
+    expect(texts.fr.symbol('U/P')).toBe('bleu ou 2 points de vie');
+    expect(texts.fr.symbol('NEW')).toBe('NEW');
   });
 });
 
@@ -108,6 +133,15 @@ describe('rows', () => {
     expect(cardText(card({}))).toEqual([{ type: 'Instant', mana: '{R}', text: 'Lightning Bolt deals 3 damage to any target.' }]);
     const face = { name: 'A', type_line: 'Creature', printed_type_line: 'Créature', mana_cost: '', oracle_text: 'Flying', printed_text: 'Vol', images: null };
     expect(cardText(card({ faces: [face] }))).toEqual([{ type: 'Créature', mana: '', text: 'Vol' }]);
+  });
+  test('line breaks missing at Scryfall are put back when the English text confirms them', () => {
+    const text = (oracle_text: string, printed_text: string) => cardText(card({ oracle_text, printed_text }))[0].text;
+    expect(text('Enchant land\nEnchanted land has "{T}: X."', 'Enchanter : terrainLe terrain enchanté a « {T} : X. »'))
+      .toBe('Enchanter : terrain\nLe terrain enchanté a « {T} : X. »');
+    expect(text('Enters tapped.\n{T}: Add {G}.', 'Arrive engagé.{T} : Ajoutez {G}.')).toBe('Arrive engagé.\n{T} : Ajoutez {G}.');
+    // As many lines already, or a count that does not match: left as it is.
+    expect(text('When McCoy enters, draw.', 'Quand McCoy arrive, piochez.')).toBe('Quand McCoy arrive, piochez.');
+    expect(text('A.\nB.\nC.', 'Un.Deux.')).toBe('Un.Deux.');
   });
   test('a withdrawn card stays visible', () => {
     expect(toRow(item({ card: null }))).toMatchObject({ name: null, image: null, quantity: 2 });

@@ -321,6 +321,12 @@ describe('detail', () => {
     expect(screen.queryByRole('button', { name: 'Enregistrer' })).toBeNull();
   });
 
+  test('symbols are pictures with a name', async () => {
+    await start();
+    expect(screen.getByLabelText('rouge')).toBeTruthy();
+    expect(screen.queryByText(/\{R\}/)).toBeNull();
+  });
+
   test('opened directly, it still leads back to the collection', async () => {
     await start();
     expect(router.canGoBack()).toBe(true);

@@ -103,6 +103,11 @@ const fr = {
     fr: 'Français', en: 'Anglais', de: 'Allemand', es: 'Espagnol', it: 'Italien', pt: 'Portugais', ja: 'Japonais',
     ko: 'Coréen', ru: 'Russe', zhs: 'Chinois simplifié', zht: 'Chinois traditionnel',
   } as Record<string, string>,
+  symbols: {
+    W: 'blanc', U: 'bleu', B: 'noir', R: 'rouge', G: 'vert', C: 'incolore', S: 'neigeux', P: '2 points de vie',
+    H: 'une couleur ou 2 points de vie', T: 'engager', Q: 'dégager', E: 'énergie',
+  } as Record<string, string>,
+  or: 'ou',
   errors: {
     unreachable: 'Serveur injoignable. Vérifie ta connexion, puis réessaie.',
     invalid_request: 'Le serveur a refusé cette demande : une valeur est incorrecte.',
@@ -216,6 +221,11 @@ const en: typeof fr = {
     fr: 'French', en: 'English', de: 'German', es: 'Spanish', it: 'Italian', pt: 'Portuguese', ja: 'Japanese',
     ko: 'Korean', ru: 'Russian', zhs: 'Simplified Chinese', zht: 'Traditional Chinese',
   },
+  symbols: {
+    W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green', C: 'colorless', S: 'snow', P: '2 life',
+    H: 'one color or 2 life', T: 'tap', Q: 'untap', E: 'energy',
+  },
+  or: 'or',
   errors: {
     unreachable: 'The server cannot be reached. Check your connection, then try again.',
     invalid_request: 'The server refused this request: a value is wrong.',
@@ -242,6 +252,8 @@ function complete(words: typeof fr, locale: string) {
     price: (p: Price): string =>
       p.eur_cents === null ? words.noPrice : euros(p.eur_cents) + (p.estimated ? ` (${words.estimated})` : ''),
     date: (when: string | number): string => new Date(when).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }),
+    /** A symbol in words: "G/W" is green or white. */
+    symbol: (code: string): string => code.split('/').map((c) => words.symbols[c] ?? c).join(` ${words.or} `),
     language: (code: string): string => words.languages[code] ?? code.toUpperCase(),
   };
 }

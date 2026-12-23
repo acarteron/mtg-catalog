@@ -24,12 +24,23 @@ export function cardName(c: Card): string {
   if (c.faces.some((f) => f.printed_name)) return c.faces.map((f) => f.printed_name || f.name).join(' // ');
   return c.name;
 }
+/**
+ * Scryfall lost the line breaks of some translations ("terrainLe terrain"). They are put back only
+ * when this gives exactly as many lines as the English text.
+ */
+function withLines(printed: string, english: string): string {
+  const lines = english.split('\n').length;
+  if (printed.split('\n').length >= lines) return printed;
+  const cut = printed.replace(/([\p{Ll}.)»])(?=\p{Lu}|\{)/gu, '$1\n');
+  return cut.split('\n').length === lines ? cut : printed;
+}
+
 /** Type, cost and text of each face, in the language of the card when Scryfall has it. */
 export const cardText = (c: Card): { type: string; mana: string; text: string }[] =>
   (c.faces.length ? c.faces : [c]).map((f) => ({
     type: f.printed_type_line || f.type_line,
     mana: f.mana_cost,
-    text: f.printed_text || f.oracle_text,
+    text: f.printed_text ? withLines(f.printed_text, f.oracle_text) : f.oracle_text,
   }));
 
 export const cardImages = (c: Card) => c.images ?? c.faces[0]?.images ?? null;
