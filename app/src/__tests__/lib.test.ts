@@ -1,5 +1,8 @@
+import { Platform } from 'react-native';
+
 import type { Card } from '@/api/client';
 import { cleanNumber, cleanServer, cleanSet, copyLanguages, defaultFinish, parseQuantity } from '@/lib/input';
+import { picture } from '@/lib/picture';
 import { splitSymbols, symbolUri } from '@/lib/symbols';
 import { cardText, matches, toRow } from '@/lib/rows';
 import { appLanguage, cardLanguage, texts } from '@/lib/texts';
@@ -38,6 +41,18 @@ describe('texts', () => {
     expect(cardLanguage('auto', { languageCode: 'zh', languageScriptCode: 'Hans' })).toBe('zhs');
     expect(cardLanguage('auto', { languageCode: 'sv' })).toBe('en');
     expect(cardLanguage('fr', { languageCode: 'de' })).toBe('fr');
+  });
+});
+
+describe('pictures', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  test('phones name the application to Scryfall', () => {
+    expect(picture('https://x/a.jpg')).toEqual({ uri: 'https://x/a.jpg', headers: { 'User-Agent': 'mtg-catalog/1.0' } });
+  });
+  test('browsers keep their own name', () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    expect(picture('https://x/a.jpg')).toEqual({ uri: 'https://x/a.jpg' });
   });
 });
 

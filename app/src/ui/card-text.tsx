@@ -1,6 +1,7 @@
 import { Image, type ImageStyle } from 'expo-image';
 import { useState } from 'react';
 
+import { picture } from '@/lib/picture';
 import { useTexts } from '@/lib/settings';
 import { splitSymbols, symbolUri } from '@/lib/symbols';
 import { Label } from './kit';
@@ -24,7 +25,7 @@ function Symbol({ code }: { code: string }) {
   if (failed) return `{${code}}`;
   return (
     <Image
-      source={{ uri: symbolUri(code) }}
+      source={picture(symbolUri(code))}
       alt={t.symbol(code)}
       accessibilityLabel={t.symbol(code)}
       onError={() => setFailed(true)}

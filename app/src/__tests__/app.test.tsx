@@ -327,6 +327,11 @@ describe('detail', () => {
     expect(screen.queryByText(/\{R\}/)).toBeNull();
   });
 
+  test('the picture of the card is asked for under the name of the application', async () => {
+    await start();
+    expect(screen.getByLabelText('Foudre').props.source).toMatchObject({ headers: { 'User-Agent': 'mtg-catalog/1.0' } });
+  });
+
   test('opened directly, it still leads back to the collection', async () => {
     await start();
     expect(router.canGoBack()).toBe(true);

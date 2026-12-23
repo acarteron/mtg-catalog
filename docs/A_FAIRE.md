@@ -56,6 +56,8 @@ La version web marche deja sur la machine qui heberge le serveur: https://localh
 
 Pour un essai local sur telephone, sans rien acheter: voir "Local network" dans `deploy/README.md`.
 
+- [ ] Pour l'application Android: activer le debogage USB sur le telephone et le brancher au PC (construction: `app/README.md`).
+
 - [ ] Decider de l'hebergement: machine locale, VPS ou NAS. Sur x86, le processeur doit supporter AVX: `grep -c avx /proc/cpuinfo` doit afficher plus de 0.
 - [ ] Decider de l'acces des telephones: reseau prive (Tailscale) ou nom de domaine public.
 - [ ] Avec un domaine: le choisir et le mettre dans `SITE_ADDRESS`. Les telephones ne reconnaissent pas le certificat local de `localhost`.

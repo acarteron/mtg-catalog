@@ -15,6 +15,7 @@
       }
     },
     "android": {
+      "package": "re.chasam.mtg",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",

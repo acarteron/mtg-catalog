@@ -3,6 +3,8 @@ import {
   ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, type TextInputProps, type TextProps, useColorScheme, View,
 } from 'react-native';
 
+import { picture } from '@/lib/picture';
+
 const light = {
   background: '#f6f5f2', surface: '#ffffff', border: '#d9d6cf', text: '#1c1b19', muted: '#66625a',
   accent: '#7a3e12', onAccent: '#ffffff', selected: '#f3e4d8', danger: '#a4231c', info: '#ece9e2',
@@ -112,7 +114,7 @@ export function CardImage({ uri, width, name }: { uri: string | null | undefined
       </View>
     );
   }
-  return <Image source={{ uri }} accessibilityLabel={name} style={[size, { backgroundColor: t.info }]} />;
+  return <Image source={picture(uri)} accessibilityLabel={name} style={[size, { backgroundColor: t.info }]} />;
 }
 
 export const styles = StyleSheet.create({
