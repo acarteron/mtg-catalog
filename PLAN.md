@@ -59,9 +59,9 @@ Construire une application auto-hebergee pour:
 - `finishes` / infos d'edition utiles
 - `image_uris` (absent a la racine pour les cartes double-face)
 - `card_faces`: `[{ name, printed_name, type_line, mana_cost, colors, oracle_text, power, toughness, loyalty, image_uris }]` (si plusieurs faces)
-- `cmc`, `mana_cost`, `type_line`, `colors`, `color_identity`, `legalities` (stats et validation des decks)
+- `cmc`, `mana_cost`, `type_line`, `colors`, `color_identity`, `legalities` (stats et validation des decks; un format absent de `legalities` veut dire non legal)
 - `oracle_text`, `keywords`, `power`, `toughness`, `loyalty` (jeu et moteur de regles)
-- `prices` (`eur`, `eur_foil`, `usd`, `usd_foil`, `usd_etched`; chaque prix peut etre `null`)
+- `prices` (`eur`, `eur_foil`, `usd`, `usd_foil`, `usd_etched`), en centimes entiers; chaque prix peut etre `null`
 - `updated_at`
 
 Index:
@@ -76,6 +76,10 @@ Regles de prix (utilisees partout: detail, valeur collection, valeur deck):
 3. sinon prix `null`: la carte est exclue du total et comptee dans `unpriced_count`.
 
 Scryfall n'expose pas `eur_etched`: une carte `etched` est donc sans prix EUR (pas de substitution par `eur_foil`).
+
+### `imports`
+- `_id` (`all_cards`)
+- `checked_at`, `source_updated_at`, `imported`, `invalid`
 
 ### `user_inventory`
 - `_id`
@@ -144,7 +148,8 @@ Index:
 - Phase 0 (Cadrage): fait. Mono-repo cree (`app/`, `server/`, `proto/`, `deploy/`), conventions figees dans le plan, `docs/TEST_PLAN.md` redige, skill `test-first` ajoute.
 - Phase 1 (Infra Docker): fait (smoke test). `deploy/docker-compose.yml`, `deploy/Caddyfile`, `deploy/.env.example`, `deploy/smoke.sh` et `server/Dockerfile` en place. Smoke test OK (`docker compose up -d --build` + `GET /healthz` => `{"ok":true}`).
 - Phase 2 (DB/index): fait. Connexion Mongo et index au demarrage, `/healthz` lie a Mongo (503 si Mongo est arrete), secret JWT obligatoire, API liee a `127.0.0.1`, sauvegarde quotidienne et restauration testees (`deploy/test.sh`, `deploy/smoke.sh`). Validation de schema Mongo non retenue: les donnees sont validees par l'API.
-- Phase 3 a 8: a faire. Prealables manuels: `docs/A_FAIRE.md`.
+- Phase 3 (API catalogue/collection): en cours. Import bulk Scryfall fait et teste en conditions reelles (2026-12-23: 552 385 cartes, aucun refus, 2 min 12 s), lance par l'API: verification au demarrage puis chaque heure, import au plus une fois par jour et seulement si le fichier a change. Mesure: seules 1119 cartes francaises sur 60 634 ont un prix EUR, contre 99 386 sur 117 653 en anglais; le repli sur l'impression `en` est indispensable. Reste: auth, resolve, recherche, collection.
+- Phase 4 a 8: a faire. Prealables manuels: `docs/A_FAIRE.md`.
 - Phase 9 (moteur de regles): jalon M0 fait en avance (parseur de texte Oracle et mesure de couverture dans `rules/`). 35,3 % des cartes comprises en entier, 58,4 % en Pauper.
 
 ## Phases

@@ -15,6 +15,14 @@ The API refuses to start without a real `JWT_SECRET`. It listens on `127.0.0.1:8
 
 `GET /healthz` returns 200 when Mongo answers, 503 otherwise.
 
+## Card import
+
+The API imports every Scryfall card (all languages, about 220 MB to download) at startup, then at most once a day when the file changed. Scryfall is free and needs no account. Follow it with:
+
+```sh
+docker compose logs -f api
+```
+
 ## Tests
 
 - `./smoke.sh`: starts the stack and checks `/healthz`, directly and through Caddy. Without a `.env` it uses a secret for that run only.

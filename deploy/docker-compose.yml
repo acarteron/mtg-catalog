@@ -23,7 +23,7 @@ services:
       MONGO_URI: ${MONGO_URI:-mongodb://mongo:27017}
       MONGO_DB: ${MONGO_DB:-mtg}
       JWT_SECRET: ${JWT_SECRET:?set it in deploy/.env, see .env.example}
-      SCRYFALL_USER_AGENT: "${SCRYFALL_USER_AGENT:-mtg-app/0.1 (self-hosted; contact: local)}"
+      SCRYFALL_USER_AGENT: "${SCRYFALL_USER_AGENT:-}"
     depends_on:
       mongo:
         condition: service_healthy
@@ -38,7 +38,7 @@ services:
       start_period: 5s
 
   backup:
-    image: mongo:8
+    build: ./scripts
     restart: unless-stopped
     init: true
     entrypoint: ["sh", "/scripts/backup.sh", "loop"]
@@ -50,7 +50,6 @@ services:
       mongo:
         condition: service_healthy
     volumes:
-      - ./scripts:/scripts:ro
       - ./backups:/backups
     healthcheck:
       # Unhealthy when the last backup is older than 26 hours.

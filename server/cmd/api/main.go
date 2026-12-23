@@ -9,12 +9,15 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
 	"github.com/acarteron/mtg/server/internal/api"
+	"github.com/acarteron/mtg/server/internal/cards"
 	"github.com/acarteron/mtg/server/internal/config"
 	"github.com/acarteron/mtg/server/internal/db"
+	"github.com/acarteron/mtg/server/internal/scryfall"
 	"go.mongodb.org/mongo-driver/v2/mongo/readpref"
 )
 
@@ -53,6 +56,24 @@ func serve(ctx context.Context, cfg config.Config, ln net.Listener) error {
 	}()
 	if err := db.EnsureIndexes(ctx, client.Database(cfg.MongoDB)); err != nil {
 		return fmt.Errorf("mongo indexes: %w", err)
+	}
+
+	if cfg.ScryfallAgent == "" {
+		log.Print("cards sync is off: no Scryfall agent")
+	} else {
+		syncer := cards.Syncer{
+			Bulk:  scryfall.New(scryfall.BaseURL, cfg.ScryfallAgent),
+			Store: cards.NewStore(client.Database(cfg.MongoDB)),
+			Now:   time.Now,
+		}
+		syncCtx, stopSync := context.WithCancel(ctx)
+		var running sync.WaitGroup
+		running.Go(func() { syncer.Run(syncCtx) })
+		// Before the Mongo client closes.
+		defer func() {
+			stopSync()
+			running.Wait()
+		}()
 	}
 
 	ping := func(ctx context.Context) error { return client.Ping(ctx, readpref.Primary()) }

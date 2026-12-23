@@ -1,0 +1,118 @@
+//go:build integration
+
+package cards_test
+
+import (
+	"context"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/acarteron/mtg/server/internal/cards"
+	"github.com/acarteron/mtg/server/internal/db"
+	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
+)
+
+func testDatabase(t *testing.T, name string) *mongo.Database {
+	t.Helper()
+	uri := os.Getenv("MONGO_URI")
+	if uri == "" {
+		t.Skip("set MONGO_URI to run this integration test")
+	}
+	ctx := context.Background()
+	client, err := db.Connect(ctx, uri)
+	if err != nil {
+		t.Fatal(err)
+	}
+	database := client.Database(name)
+	t.Cleanup(func() {
+		_ = database.Drop(ctx)
+		_ = client.Disconnect(ctx)
+	})
+	if err := db.EnsureIndexes(ctx, database); err != nil {
+		t.Fatal(err)
+	}
+	return database
+}
+
+func TestStore_UpsertsAndRemembersTheImport(t *testing.T) {
+	ctx := context.Background()
+	database := testDatabase(t, "mtg_test_cards")
+	store := cards.NewStore(database)
+	if s, err := store.ImportState(ctx); err != nil || !s.CheckedAt.IsZero() {
+		t.Fatalf("first state: %+v, %v", s, err)
+	}
+
+	card, err := cards.FromScryfall([]byte(bolt))
+	if err != nil {
+		t.Fatal(err)
+	}
+	card.UpdatedAt = source
+	other := card
+	other.ScryfallID, other.Prices = "s9", cards.Prices{}
+	if err := store.UpsertCards(ctx, []cards.Card{card, other}); err != nil {
+		t.Fatal(err)
+	}
+	card.Prices = cards.Prices{EUR: cents(999)}
+	if err := store.UpsertCards(ctx, []cards.Card{card}); err != nil {
+		t.Fatal(err)
+	}
+
+	coll := database.Collection("cards_cache")
+	if n, _ := coll.CountDocuments(ctx, bson.M{}); n != 2 {
+		t.Fatalf("%d cards, want 2", n)
+	}
+	var raw bson.M
+	if err := coll.FindOne(ctx, bson.M{"set": "2x2", "collector_number": "117", "lang": "fr", "scryfall_id": "s1"}).Decode(&raw); err != nil {
+		t.Fatal(err)
+	}
+	var got cards.Card
+	if err := coll.FindOne(ctx, bson.M{"scryfall_id": "s1"}).Decode(&got); err != nil {
+		t.Fatal(err)
+	}
+	if *got.Prices.EUR != 999 || got.Prices.USD != nil || !got.UpdatedAt.Equal(source) {
+		t.Fatalf("got %+v", got)
+	}
+
+	want := cards.ImportState{CheckedAt: source.Add(time.Hour), SourceUpdatedAt: source, Imported: 2}
+	if err := store.SaveImportState(ctx, want); err != nil {
+		t.Fatal(err)
+	}
+	s, err := store.ImportState(ctx)
+	if err != nil || !s.CheckedAt.Equal(want.CheckedAt) || !s.SourceUpdatedAt.Equal(source) || s.Imported != 2 {
+		t.Fatalf("state: %+v, %v", s, err)
+	}
+}
+
+// Checks the mapping against a real bulk file: BULK_FILE=/path/to/cards.jsonl.gz
+func TestImport_RealFile(t *testing.T) {
+	path := os.Getenv("BULK_FILE")
+	if path == "" {
+		t.Skip("set BULK_FILE to run this test")
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	database := testDatabase(t, "mtg_test_bulk")
+	start := time.Now()
+	r, err := cards.Import(context.Background(), f, source, cards.NewStore(database))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stats struct {
+		DataSize    float64 `bson:"dataSize"`
+		StorageSize float64 `bson:"storageSize"`
+		IndexSize   float64 `bson:"indexSize"`
+	}
+	if err := database.RunCommand(context.Background(), bson.M{"dbStats": 1}).Decode(&stats); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("%+v in %v, sizes in MB: data %.0f, storage %.0f, indexes %.0f",
+		r, time.Since(start), stats.DataSize/1e6, stats.StorageSize/1e6, stats.IndexSize/1e6)
+	if r.Invalid != 0 {
+		t.Errorf("%d cards refused", r.Invalid)
+	}
+}

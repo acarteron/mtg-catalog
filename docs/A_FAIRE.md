@@ -17,13 +17,7 @@ sed -i "s/^JWT_SECRET=.*/JWT_SECRET=$(openssl rand -hex 32)/" .env
 - [ ] Fichier cree. Il est ignore par git: ne jamais le commiter.
 - [ ] Une copie de `JWT_SECRET` gardee dans un gestionnaire de mots de passe. Le changer deconnectera tous les utilisateurs.
 
-### 2. Mettre un vrai contact dans `SCRYFALL_USER_AGENT`
-
-Scryfall demande un client identifiable. Dans `deploy/.env`, remplacer `you@example.com` par une adresse ou une URL de contact. Elle sera envoyee a Scryfall a chaque requete.
-
-- [ ] Contact renseigne.
-
-### 3. Relancer et verifier
+### 2. Relancer et verifier
 
 ```sh
 ./smoke.sh
@@ -33,7 +27,7 @@ Attendu: `api: {"ok":true}` puis `caddy (https): {"ok":true}`.
 
 - [ ] Les deux lignes sont OK.
 
-### 4. Integrer la branche
+### 3. Integrer la branche
 
 ```sh
 git switch main
@@ -43,9 +37,9 @@ git push
 
 - [ ] `main` a jour.
 
-### 5. Verifier l'espace disque
+### 4. Verifier l'espace disque
 
-La phase 3 importe toutes les cartes dans toutes les langues. Le fichier Scryfall fait environ 220 Mo compresse (decembre 2026). Il faut y ajouter la base Mongo et 14 jours de sauvegardes, qui contiendront aussi les cartes. Prevoir 15 Go libres par prudence; la taille reelle sera mesuree au premier import.
+Mesure du 2026-12-23, catalogue complet: environ 180 Mo pour la base, 65 Mo par sauvegarde (soit 1 Go pour 14 jours) et 220 Mo temporaires pendant l'import. Prevoir 5 Go libres.
 
 - [ ] Espace suffisant sur le disque qui porte `deploy/`.
 
