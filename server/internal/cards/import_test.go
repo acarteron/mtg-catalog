@@ -18,6 +18,7 @@ import (
 type memory struct {
 	cards   map[string]cards.Card
 	batches []int
+	names   []cards.NameEntry
 	state   cards.ImportState
 	fail    error
 }
@@ -32,6 +33,10 @@ func (m *memory) UpsertCards(_ context.Context, batch []cards.Card) error {
 	for _, c := range batch {
 		m.cards[c.ScryfallID] = c
 	}
+	return nil
+}
+func (m *memory) ReplaceNames(_ context.Context, n []cards.NameEntry) error {
+	m.names = n
 	return nil
 }
 func (m *memory) ImportState(context.Context) (cards.ImportState, error) { return m.state, nil }
@@ -103,12 +108,16 @@ func TestImport_NothingUsable_Fails(t *testing.T) {
 func TestImport_Truncated_FailsAndKeepsExistingCards(t *testing.T) {
 	m := newMemory()
 	m.cards["old"] = cards.Card{ScryfallID: "old"}
+	m.names = []cards.NameEntry{{Name: "old"}}
 	data := pack(line(1, "1.00"), line(2, "1.00"))
 	if _, err := cards.Import(context.Background(), bytes.NewReader(data[:len(data)-10]), source, m); err == nil {
 		t.Fatal("expected error")
 	}
 	if _, ok := m.cards["old"]; !ok {
 		t.Fatal("existing card lost")
+	}
+	if len(m.names) != 1 || m.names[0].Name != "old" {
+		t.Fatal("a failed import must leave the search names alone")
 	}
 }
 
@@ -160,6 +169,11 @@ func TestSync_OncePerDayAndOnlyWhenTheFileChanged(t *testing.T) {
 	now = now.Add(25 * time.Hour)
 	bulk.updated = now
 	sync(3, 2) // due, new file
+	if len(m.names) != 1 || m.names[0].Name != "N" {
+		t.Fatalf("search names %+v", m.names)
+	}
+	m.state.Version--
+	sync(4, 3) // stored by an older version of the server: at once, even for the same file
 }
 
 func TestSync_Failure_IsRetriedNextTime(t *testing.T) {

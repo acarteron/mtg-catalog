@@ -1,0 +1,197 @@
+openapi: 3.0.3
+info:
+  title: MTG catalogue API
+  version: 0.1.0
+  description: |
+    HTTP contract between the server and its clients. The realtime game uses Protobuf instead.
+    Amounts are integers in euro cents.
+servers:
+  - url: /
+paths:
+  /healthz:
+    get:
+      operationId: health
+      summary: Whether the server and its database answer
+      responses:
+        "200":
+          description: Ready
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+        "503":
+          description: The database does not answer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+  /api/cards/resolve:
+    post:
+      operationId: resolveCard
+      summary: Find the exact printing from what is written on the card
+      description: |
+        Case and leading zeros of the collector number do not matter. When the card does not exist in
+        the language asked for, the English printing is returned (or, failing that, another one) with
+        `lang_fallback` set.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [set, collector_number]
+              properties:
+                set: { type: string, minLength: 1, example: 2x2 }
+                collector_number: { type: string, minLength: 1, example: "117" }
+                lang:
+                  type: string
+                  description: Scryfall language code. English by default.
+                  example: fr
+      responses:
+        "200":
+          description: The card
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [card, lang_fallback]
+                properties:
+                  card: { $ref: "#/components/schemas/Card" }
+                  lang_fallback: { type: boolean }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /api/cards/search:
+    get:
+      operationId: searchCards
+      summary: Autocomplete a card name, in any language
+      description: |
+        Matches the start of any word of the name, ignoring case, accents and punctuation. One result
+        per card, all editions together. Tokens and digital-only cards are left out.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: At least 2 letters or digits.
+          schema: { type: string, minLength: 1, maxLength: 200 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        "200":
+          description: Best matches first
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [results]
+                properties:
+                  results:
+                    type: array
+                    items: { $ref: "#/components/schemas/CardName" }
+        "400": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+components:
+  responses:
+    Error:
+      description: The request failed
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    Health:
+      type: object
+      additionalProperties: false
+      required: [ok]
+      properties:
+        ok: { type: boolean }
+    Error:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [invalid_request, card_not_found, internal]
+            message: { type: string }
+    Images:
+      type: object
+      additionalProperties: false
+      required: [small, normal, large]
+      properties:
+        small: { type: string }
+        normal: { type: string }
+        large: { type: string }
+    Price:
+      type: object
+      additionalProperties: false
+      required: [finish, eur_cents, estimated]
+      properties:
+        finish: { type: string, enum: [nonfoil, foil, etched] }
+        eur_cents:
+          type: integer
+          format: int64
+          nullable: true
+          description: Null when there is no price, which is always so for etched cards.
+        estimated:
+          type: boolean
+          description: The price is that of the English printing.
+    Face:
+      type: object
+      additionalProperties: false
+      required: [name, type_line, mana_cost, oracle_text, images]
+      properties:
+        name: { type: string }
+        printed_name: { type: string }
+        type_line: { type: string }
+        mana_cost: { type: string }
+        oracle_text: { type: string }
+        images:
+          nullable: true
+          allOf: [{ $ref: "#/components/schemas/Images" }]
+    Card:
+      type: object
+      additionalProperties: false
+      required: [scryfall_id, oracle_id, name, set, set_name, collector_number, lang, rarity, type_line, mana_cost, oracle_text, images, faces, prices, prices_updated_at]
+      properties:
+        scryfall_id: { type: string }
+        oracle_id: { type: string, description: "The card itself, all editions and languages together." }
+        name: { type: string, description: "English name." }
+        printed_name: { type: string, description: "Name written on the card, when not English." }
+        set: { type: string }
+        set_name: { type: string }
+        collector_number: { type: string }
+        lang: { type: string }
+        rarity: { type: string }
+        type_line: { type: string }
+        mana_cost: { type: string }
+        oracle_text: { type: string }
+        images:
+          nullable: true
+          description: Null when each face has its own images.
+          allOf: [{ $ref: "#/components/schemas/Images" }]
+        faces:
+          type: array
+          items: { $ref: "#/components/schemas/Face" }
+        prices:
+          type: array
+          description: One entry per finish this printing exists in.
+          items: { $ref: "#/components/schemas/Price" }
+        prices_updated_at: { type: string, format: date-time }
+    CardName:
+      type: object
+      additionalProperties: false
+      required: [oracle_id, scryfall_id, name, type_line, mana_cost, image]
+      properties:
+        oracle_id: { type: string }
+        scryfall_id: { type: string, description: "A recent printing, in English when it exists." }
+        name: { type: string }
+        type_line: { type: string }
+        mana_cost: { type: string }
+        image: { type: string, description: "Small image." }

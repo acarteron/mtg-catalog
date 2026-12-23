@@ -17,14 +17,19 @@ import (
 
 const BatchSize = 1000
 
+// StateVersion changes when the stored form does: the cards are then imported again.
+const StateVersion = 1
+
 type Store interface {
 	UpsertCards(context.Context, []Card) error
+	ReplaceNames(context.Context, []NameEntry) error
 	ImportState(context.Context) (ImportState, error)
 	SaveImportState(context.Context, ImportState) error
 }
 
 // ImportState describes the last successful check.
 type ImportState struct {
+	Version         int       `bson:"version"`
 	CheckedAt       time.Time `bson:"checked_at"`
 	SourceUpdatedAt time.Time `bson:"source_updated_at"`
 	Imported        int       `bson:"imported"`
@@ -34,9 +39,11 @@ type ImportState struct {
 type Result struct{ Imported, Invalid int }
 
 // Import reads a gzip file with one card per line and stores it by batches. Unreadable cards are
-// counted and skipped. On error, the batches already written stay: each card is complete.
+// counted and skipped. On error, the batches already written stay (each card is complete) and the
+// search names are left as they were.
 func Import(ctx context.Context, src io.Reader, updated time.Time, store Store) (Result, error) {
 	var r Result
+	var names Names
 	z, err := gzip.NewReader(src)
 	if err != nil {
 		return r, fmt.Errorf("cards import: %w", err)
@@ -68,6 +75,7 @@ func Import(ctx context.Context, src io.Reader, updated time.Time, store Store) 
 			} else {
 				c.UpdatedAt = updated
 				batch = append(batch, c)
+				names.Add(c)
 			}
 		}
 		if len(batch) == BatchSize || readErr != nil {
@@ -81,6 +89,9 @@ func Import(ctx context.Context, src io.Reader, updated time.Time, store Store) 
 	}
 	if r.Imported == 0 {
 		return r, fmt.Errorf("cards import: no usable card (%d refused)", r.Invalid)
+	}
+	if err := store.ReplaceNames(ctx, names.Entries()); err != nil {
+		return r, fmt.Errorf("cards import: names: %w", err)
 	}
 	return r, nil
 }
@@ -120,7 +131,8 @@ func (s Syncer) Sync(ctx context.Context) error {
 		return fmt.Errorf("cards sync: %w", err)
 	}
 	now := s.Now()
-	if now.Sub(state.CheckedAt) < 24*time.Hour {
+	current := state.Version == StateVersion
+	if current && now.Sub(state.CheckedAt) < 24*time.Hour {
 		return nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, time.Hour)
@@ -129,7 +141,7 @@ func (s Syncer) Sync(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("cards sync: %w", err)
 	}
-	if !bulk.UpdatedAt.Equal(state.SourceUpdatedAt) {
+	if !current || !bulk.UpdatedAt.Equal(state.SourceUpdatedAt) {
 		start := time.Now()
 		log.Printf("cards sync: importing the file of %s", bulk.UpdatedAt.Format(time.RFC3339))
 		r, err := s.fetch(ctx, bulk)
@@ -137,7 +149,7 @@ func (s Syncer) Sync(ctx context.Context) error {
 			return err
 		}
 		log.Printf("cards sync: %d cards, %d refused, in %s", r.Imported, r.Invalid, time.Since(start).Round(time.Second))
-		state = ImportState{SourceUpdatedAt: bulk.UpdatedAt, Imported: r.Imported, Invalid: r.Invalid}
+		state = ImportState{Version: StateVersion, SourceUpdatedAt: bulk.UpdatedAt, Imported: r.Imported, Invalid: r.Invalid}
 	}
 	state.CheckedAt = now
 	if err := s.Store.SaveImportState(ctx, state); err != nil {

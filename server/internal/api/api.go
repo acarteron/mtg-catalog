@@ -11,21 +11,21 @@ import (
 // Ping reports whether the database answers.
 type Ping func(context.Context) error
 
-func NewHandler(ping Ping) http.Handler {
+func NewHandler(ping Ping, catalog Catalog) http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("POST /api/cards/resolve", resolveCard(catalog))
+	mux.HandleFunc("GET /api/cards/search", searchCards(catalog))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		// Shorter than the container healthcheck timeout.
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 
-		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		if err := ping(ctx); err != nil {
 			log.Printf("healthz: mongo: %v", err)
-			w.WriteHeader(http.StatusServiceUnavailable)
-			_, _ = w.Write([]byte(`{"ok":false}`))
+			writeJSON(w, http.StatusServiceUnavailable, map[string]bool{"ok": false})
 			return
 		}
-		_, _ = w.Write([]byte(`{"ok":true}`))
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	})
 	return mux
 }

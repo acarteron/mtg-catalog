@@ -58,12 +58,13 @@ func serve(ctx context.Context, cfg config.Config, ln net.Listener) error {
 		return fmt.Errorf("mongo indexes: %w", err)
 	}
 
+	store := cards.NewStore(client.Database(cfg.MongoDB))
 	if cfg.ScryfallAgent == "" {
 		log.Print("cards sync is off: no Scryfall agent")
 	} else {
 		syncer := cards.Syncer{
 			Bulk:  scryfall.New(scryfall.BaseURL, cfg.ScryfallAgent),
-			Store: cards.NewStore(client.Database(cfg.MongoDB)),
+			Store: store,
 			Now:   time.Now,
 		}
 		syncCtx, stopSync := context.WithCancel(ctx)
@@ -77,7 +78,7 @@ func serve(ctx context.Context, cfg config.Config, ln net.Listener) error {
 	}
 
 	ping := func(ctx context.Context) error { return client.Ping(ctx, readpref.Primary()) }
-	srv := &http.Server{Handler: api.NewHandler(ping), ReadHeaderTimeout: 5 * time.Second}
+	srv := &http.Server{Handler: api.NewHandler(ping, cards.Catalog{Reader: store}), ReadHeaderTimeout: 5 * time.Second}
 	failed := make(chan error, 1)
 	go func() { failed <- srv.Serve(ln) }()
 	log.Printf("api listening on %s", ln.Addr())

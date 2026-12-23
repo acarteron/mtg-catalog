@@ -5,6 +5,7 @@ package cards_test
 import (
 	"context"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -75,6 +76,11 @@ func TestStore_UpsertsAndRemembersTheImport(t *testing.T) {
 		t.Fatalf("got %+v", got)
 	}
 
+	found, err := store.Printings(ctx, "2x2", []string{"117", "0117"})
+	if err != nil || len(found) != 2 {
+		t.Fatalf("printings: %d, %v", len(found), err)
+	}
+
 	want := cards.ImportState{CheckedAt: source.Add(time.Hour), SourceUpdatedAt: source, Imported: 2}
 	if err := store.SaveImportState(ctx, want); err != nil {
 		t.Fatal(err)
@@ -114,5 +120,45 @@ func TestImport_RealFile(t *testing.T) {
 		r, time.Since(start), stats.DataSize/1e6, stats.StorageSize/1e6, stats.IndexSize/1e6)
 	if r.Invalid != 0 {
 		t.Errorf("%d cards refused", r.Invalid)
+	}
+}
+
+func TestStore_SearchNames(t *testing.T) {
+	ctx := context.Background()
+	store := cards.NewStore(testDatabase(t, "mtg_test_names"))
+	entry := func(name string, rank int, terms ...string) cards.NameEntry {
+		return cards.NameEntry{OracleID: name, Name: name, Rank: rank, Terms: terms}
+	}
+	if err := store.ReplaceNames(ctx, []cards.NameEntry{entry("Gone", 1, "gone")}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.ReplaceNames(ctx, []cards.NameEntry{
+		entry("Boltwing", 1, "boltwing"),
+		entry("Lightning Bolt", 9, "bolt", "foudre", "lightning bolt"),
+		entry("Bolt Bend", 5, "bend", "bolt bend"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for q, want := range map[string]string{
+		"bolt":        "Lightning Bolt,Boltwing,Bolt Bend", // a whole word first, then popularity
+		"lightning b": "Lightning Bolt",
+		"foud":        "Lightning Bolt",
+		"olt":         "",
+		"gone":        "",
+	} {
+		hits, err := store.SearchNames(ctx, q, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var names []string
+		for _, h := range hits {
+			names = append(names, h.Name)
+		}
+		if got := strings.Join(names, ","); got != want {
+			t.Errorf("%q: got %q want %q", q, got, want)
+		}
+	}
+	if hits, err := store.SearchNames(ctx, "bo", 1); err != nil || len(hits) != 1 {
+		t.Errorf("limit: %d, %v", len(hits), err)
 	}
 }

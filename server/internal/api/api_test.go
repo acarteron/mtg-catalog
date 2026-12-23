@@ -13,7 +13,7 @@ import (
 
 func healthz(ping api.Ping) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
-	api.NewHandler(ping).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+	api.NewHandler(ping, nil).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
 	return rec
 }
 

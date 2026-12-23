@@ -16,6 +16,12 @@ type Card struct {
 	Name            string   `bson:"name"`
 	PrintedName     string   `bson:"printed_name,omitempty"`
 	Set             string   `bson:"set"`
+	SetName         string   `bson:"set_name"`
+	Rarity          string   `bson:"rarity"`
+	Layout          string   `bson:"layout"`
+	ReleasedAt      string   `bson:"released_at"` // 2006-01-02
+	Digital         bool     `bson:"digital,omitempty"`
+	Rank            *int     `bson:"edhrec_rank,omitempty"` // popularity, 1 is the most played
 	CollectorNumber string   `bson:"collector_number"`
 	Lang            string   `bson:"lang"`
 	ManaValue       float64  `bson:"cmc"`
@@ -75,6 +81,12 @@ func FromScryfall(data []byte) (Card, error) {
 		Name            string             `json:"name"`
 		PrintedName     string             `json:"printed_name"`
 		Set             string             `json:"set"`
+		SetName         string             `json:"set_name"`
+		Rarity          string             `json:"rarity"`
+		Layout          string             `json:"layout"`
+		ReleasedAt      string             `json:"released_at"`
+		Digital         bool               `json:"digital"`
+		Rank            *int               `json:"edhrec_rank"`
 		CollectorNumber string             `json:"collector_number"`
 		Lang            string             `json:"lang"`
 		CMC             float64            `json:"cmc"`
@@ -103,6 +115,7 @@ func FromScryfall(data []byte) (Card, error) {
 	c := Card{
 		ScryfallID: in.ID, OracleID: in.OracleID, Name: in.Name, PrintedName: in.PrintedName,
 		Set: strings.ToLower(in.Set), CollectorNumber: in.CollectorNumber, Lang: strings.ToLower(in.Lang),
+		SetName: in.SetName, Rarity: in.Rarity, Layout: in.Layout, ReleasedAt: in.ReleasedAt, Digital: in.Digital, Rank: in.Rank,
 		ManaValue: in.CMC, ManaCost: in.ManaCost, TypeLine: in.TypeLine, OracleText: in.OracleText,
 		Power: in.Power, Toughness: in.Toughness, Loyalty: in.Loyalty,
 		Colors: in.Colors, ColorIdentity: in.ColorIdentity, Keywords: in.Keywords, Finishes: in.Finishes,

@@ -27,7 +27,7 @@ Construire une application auto-hebergee pour:
   - WebSocket binaire + Protobuf pour le temps reel (jeu).
 - **DB**: MongoDB (volume Docker persistant).
 - **Infra**: Caddy (TLS/HTTPS) en reverse proxy.
-- **Donnees cartes**: Scryfall (lookup, visuels officiels, prix), import bulk quotidien `all_cards` dans Mongo (source principale: resolve, recherche, prix), API unitaire en secours.
+- **Donnees cartes**: Scryfall (lookup, visuels officiels, prix), import bulk quotidien `all_cards` dans Mongo (source principale: resolve, recherche, prix).
 - **Client jeu (test)**: Unity, sur le meme protocole WebSocket binaire + Protobuf. gRPC bidi possible seulement si cible 100% native (pas web).
 
 ## Structure du repo
@@ -76,6 +76,14 @@ Regles de prix (utilisees partout: detail, valeur collection, valeur deck):
 3. sinon prix `null`: la carte est exclue du total et comptee dans `unpriced_count`.
 
 Scryfall n'expose pas `eur_etched`: une carte `etched` est donc sans prix EUR (pas de substitution par `eur_foil`).
+
+### `card_names`
+- `_id` (`oracle_id`), `scryfall_id` (impression recente, `en` de preference), `name`, `type_line`, `mana_cost`, `image`
+- `rank` (popularite), `terms` (noms dans toutes les langues, sans accents ni ponctuation, a partir de chaque mot)
+- reconstruite et remplacee d'un bloc a chaque import; sans jetons ni cartes uniquement numeriques
+
+Index:
+- `{ terms: 1 }`
 
 ### `imports`
 - `_id` (`all_cards`)
@@ -148,7 +156,7 @@ Index:
 - Phase 0 (Cadrage): fait. Mono-repo cree (`app/`, `server/`, `proto/`, `deploy/`), conventions figees dans le plan, `docs/TEST_PLAN.md` redige, skill `test-first` ajoute.
 - Phase 1 (Infra Docker): fait (smoke test). `deploy/docker-compose.yml`, `deploy/Caddyfile`, `deploy/.env.example`, `deploy/smoke.sh` et `server/Dockerfile` en place. Smoke test OK (`docker compose up -d --build` + `GET /healthz` => `{"ok":true}`).
 - Phase 2 (DB/index): fait. Connexion Mongo et index au demarrage, `/healthz` lie a Mongo (503 si Mongo est arrete), secret JWT obligatoire, API liee a `127.0.0.1`, sauvegarde quotidienne et restauration testees (`deploy/test.sh`, `deploy/smoke.sh`). Validation de schema Mongo non retenue: les donnees sont validees par l'API.
-- Phase 3 (API catalogue/collection): en cours. Import bulk Scryfall fait et teste en conditions reelles (2026-12-23: 552 385 cartes, aucun refus, 2 min 12 s), lance par l'API: verification au demarrage puis chaque heure, import au plus une fois par jour et seulement si le fichier a change. Mesure: seules 1119 cartes francaises sur 60 634 ont un prix EUR, contre 99 386 sur 117 653 en anglais; le repli sur l'impression `en` est indispensable. Reste: auth, resolve, recherche, collection.
+- Phase 3 (API catalogue/collection): en cours. Import bulk Scryfall fait et teste en conditions reelles (2026-12-23: 552 385 cartes, aucun refus, 2 min 12 s), lance par l'API: verification au demarrage puis chaque heure, import au plus une fois par jour et seulement si le fichier a change. Mesure: seules 1119 cartes francaises sur 60 634 ont un prix EUR, contre 99 386 sur 117 653 en anglais; le repli sur l'impression `en` est indispensable. Contrat `server/openapi.yaml` et routes `cards/resolve` et `cards/search` faits et testes sur le catalogue reel. Reste: comptes, collection, liste des editions d'une carte.
 - Phase 4 a 8: a faire. Prealables manuels: `docs/A_FAIRE.md`.
 - Phase 9 (moteur de regles): jalon M0 fait en avance (parseur de texte Oracle et mesure de couverture dans `rules/`). 35,3 % des cartes comprises en entier, 58,4 % en Pauper.
 
@@ -208,7 +216,7 @@ Index:
   - upsert par `scryfall_id`, relancable sans doublon; un import interrompu laisse le cache utilisable;
   - execution quotidienne, sert au resolve, a la recherche et aux prix.
 - Cartes:
-  - `POST /api/cards/resolve` (input: `set`, `collector_number`, `lang?`, `name?`)
+  - `POST /api/cards/resolve` (input: `set`, `collector_number`, `lang?`); sans numero, passer par la recherche
   - `GET /api/cards/search` (nom, sur les donnees locales; utilise par l'ajout manuel et le deck builder)
 - Collection:
   - `GET /api/collection`
@@ -218,18 +226,17 @@ Index:
   - `GET /api/collection/value` (`total_eur`, `estimated_count`, `unpriced_count`)
 - Logique `resolve`:
   - lookup Mongo (alimente par le bulk);
-  - si absent, API Scryfall `/cards/{set}/{number}/{lang}`, puis version `en` si la langue n'existe pas (signale dans la reponse);
+  - version `en` si la langue n'existe pas, sinon une autre langue (signale dans la reponse);
+  - pas d'appel unitaire a Scryfall: le catalogue complet a au plus un jour de retard, et une route ouverte ne doit pas declencher de requetes sortantes. A revoir si des cartes manquent en pratique;
   - validation/normalisation;
-  - ecriture cache;
   - reponse avec visuel officiel + prix.
 - Fiabilite/perf:
   - timeouts contextuels Mongo/Scryfall;
   - `User-Agent` Scryfall explicite;
-  - rate limit sortant + retry borne;
   - fraicheur des prix visible via `updated_at`.
 
 **Tests first (avant implementation)**:
-- Ecrire tests unitaires: normalisation, import bulk (fixture reduite), resolve (cache hit/miss, fallback, erreurs), auth/JWT, ajout idempotent, calcul valeur (prix estimes et manquants).
+- Ecrire tests unitaires: normalisation, import bulk (fixture reduite), resolve et recherche (repli de langue, erreurs), auth/JWT, ajout idempotent, calcul valeur (prix estimes et manquants).
 - Ecrire tests integration: routes HTTP + Mongo reel, Scryfall mock HTTP (pas de reseau reel), auth/protection routes, isolation user.
 - Verifier RED par cas, puis implementer endpoint par endpoint jusqu'au GREEN.
 
@@ -391,6 +398,7 @@ Index:
 - Inventaire par variante complete (carte, finish, etat, langue).
 - Multi-utilisateur des le debut, inscription sur invitation.
 - Moteur de regles en Rust, alimente par un parseur du texte Oracle anglais; Forge en reference.
+- Contrat HTTP ecrit a la main dans `server/openapi.yaml`: les types des clients en sont generes, les tests Go verifient les reponses. Le jeu reste en Protobuf.
 - Import bulk Scryfall `all_cards` comme source principale des cartes et des prix.
 - Client jeu: **Unity** pour le test de la partie jeu (cible initiale PC natif), avec protocole WebSocket binaire + Protobuf vers le back-end Go.
 

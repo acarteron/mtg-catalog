@@ -105,14 +105,13 @@ But: valider la logique pure, rapidement, sans I/O externe.
 - `finish` dans l'ensemble autorise (`nonfoil`, `foil`, `etched`, etc.).
 - Quantite > 0, devise EUR par defaut.
 
-### 5.3 Serveur: resolution carte (`cards/resolve`)
-Avec client Scryfall mocke (interface injectee):
-- Cache hit: retourne la carte du cache, aucun appel Scryfall.
-- Cache miss: appel Scryfall, puis ecriture cache, puis retour.
-- Lookup prioritaire `set + collector_number + lang`.
-- Fallback nom quand identifiants incomplets.
-- Carte introuvable: erreur 404 metier propre.
-- Reponse Scryfall invalide/incomplete: erreur explicite, pas d'ecriture cache.
+### 5.3 Serveur: resolution et recherche de cartes
+Sur les donnees locales, avec un lecteur en memoire:
+- Lookup `set + collector_number + lang`; casse et zeros en tete du numero ignores, numero exact prioritaire.
+- Carte introuvable: 404; entree invalide: 400; erreur interne: 500 sans detail.
+- Recherche: debut de chaque mot, toutes langues, sans accents ni ponctuation; mot entier d'abord, puis popularite.
+- Recherche: une entree par carte, sans jetons ni cartes uniquement numeriques.
+- Contrat: chaque reponse testee est validee contre `server/openapi.yaml`.
 - Langue indisponible: retour de la version `en`, signale dans la reponse.
 - Prix manquant: carte retournee avec prix null, sans echec.
 - Mapping vers `cards_cache`: `scryfall_id`, `oracle_id`, `cmc`, `type_line`, `colors`, `color_identity`, `legalities`, `prices`, `updated_at`.
@@ -203,15 +202,14 @@ Environnement: API Go + MongoDB reel (conteneur), base de test vide par suite.
 - `updated_at` mis a jour sur modification.
 - Requete liste collection utilise l'index/tri attendu (verification fonctionnelle + plan si utile).
 
-### 6.2 API + Scryfall (mock HTTP)
+### 6.2 Import Scryfall (mock HTTP)
 Scryfall simule par `httptest.Server` (pas d'appel reseau reel).
 
-- Resolve par `set/number/lang`: 1 appel upstream puis cache hit (0 nouvel appel).
-- Fallback endpoint Scryfall si premiere variante indisponible (selon strategie).
-- Erreur 429/5xx Scryfall: retry borne puis erreur propre.
-- Timeout Scryfall: annulation contextuelle, pas de blocage.
-- Header `User-Agent` present sur les requetes sortantes.
-- Rate limit sortant respecte (espacement minimal entre appels).
+- Headers `User-Agent` et `Accept` presents sur les requetes sortantes.
+- Reponse 4xx/5xx, JSON invalide ou telechargement incomplet: erreur propre, nouvel essai une heure plus tard.
+- Au plus un import par jour, seulement si le fichier a change, ou si la forme stockee a change.
+- Import en echec: cartes et noms de recherche existants conserves.
+- Controle sur un vrai fichier avec `BULK_FILE` (hors CI).
 
 ### 6.3 Auth + routes protegees
 - Register puis login retourne un JWT exploitable.
@@ -315,7 +313,7 @@ Resultat: vues coherentes des deux cotes (information cachee masquee), reprise c
 - Reconnexion restaure l'etat de la partie.
 
 ### 7.3 Parcours de non regression prioritaires
-- Resolve carte: cache hit/miss, fallback, erreur upstream.
+- Resolve carte: langue demandee, repli, carte absente, prix estime.
 - Unicite variante inventaire (pas de doublon).
 - Idempotence ajout collection et commande jeu (pas de double action).
 - Aucune fuite d'information cachee en partie.
