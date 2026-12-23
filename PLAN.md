@@ -11,7 +11,7 @@ Construire une application auto-hebergee pour:
 ## Principes
 
 - **Fiabilite et rapidite a l'execution avant vitesse de dev**: serveur autoritaire, contrats types (Protobuf), donnees indexees, cache local Scryfall.
-- **Client leger**: l'OCR se fait sur le telephone; le serveur gere Scryfall, cache, prix, collection, decks et parties.
+- **Client leger**: l'OCR se fait sur le telephone; le serveur gere Scryfall, cache, prix, collection, decks et parties. L'application et le jeu savent tous deux scanner et construire un deck: la logique commune est donc sur le serveur, chaque client n'ecrit que ses ecrans.
 - **Auto-heberge Docker**: deploiement reproductible via `docker compose`.
 - **Identification carte fiable**: priorite a `set + collector_number (+ lang)`; le nom sert de fallback. L'identifiant stable est `scryfall_id` (une impression dans une langue); `oracle_id` identifie la carte toutes editions confondues.
 - **Sandbox d'abord**: le mode jeu du MVP est une sandbox manuelle (les joueurs appliquent les regles). L'application automatique des regles est optionnelle (phase 9, `docs/ENGINE.md`) et rien d'autre n'en depend.
@@ -30,7 +30,7 @@ Construire une application auto-hebergee pour:
 - **DB**: MongoDB (volume Docker persistant).
 - **Infra**: Caddy (TLS/HTTPS) en reverse proxy.
 - **Donnees cartes**: Scryfall (lookup, visuels officiels, prix), import bulk hebdomadaire `all_cards` dans Mongo (source principale: resolve, recherche, prix).
-- **Client jeu (test)**: Unity, sur le meme protocole WebSocket binaire + Protobuf. gRPC bidi possible seulement si cible 100% native (pas web).
+- **Client jeu**: application Unity separee, animee, pour PC et tablettes, sur le meme protocole WebSocket binaire + Protobuf. gRPC bidi possible seulement si cible 100% native (pas web).
 
 ## Structure du repo
 
@@ -161,7 +161,7 @@ Index:
 - Phase 1 (Infra Docker): fait (smoke test). `deploy/docker-compose.yml`, `deploy/Caddyfile`, `deploy/.env.example`, `deploy/smoke.sh` et `server/Dockerfile` en place. Smoke test OK (`docker compose up -d --build` + `GET /healthz` => `{"ok":true}`).
 - Phase 2 (DB/index): fait. Connexion Mongo et index au demarrage, `/healthz` lie a Mongo (503 si Mongo est arrete), secret JWT obligatoire, API liee a `127.0.0.1`, sauvegarde quotidienne et restauration testees (`deploy/test.sh`, `deploy/smoke.sh`). Validation de schema Mongo non retenue: les donnees sont validees par l'API.
 - Phase 3 (API catalogue/collection): fait. Import bulk Scryfall fait et teste en conditions reelles (2026-12-23: 552 385 cartes, aucun refus, 2 min 12 s), lance par l'API: import hebdomadaire (`CARDS_SYNC_DAYS`), seulement si le fichier a change; `api sync` force un import; nouvel essai une heure apres un echec. Mesure: seules 1119 cartes francaises sur 60 634 ont un prix EUR, contre 99 386 sur 117 653 en anglais; le repli sur l'impression `en` est indispensable. Contrat `server/openapi.yaml` et routes `cards/resolve` et `cards/search` faits et testes sur le catalogue reel. Comptes faits et testes (inscription sur invitation, connexion, routes protegees, limite de tentatives, CORS). Collection et liste des editions faites et testees sur une copie du catalogue reel: 20 envois simultanes de la meme cle comptent une seule fois; pour 20 000 lignes, valeur en 2 s environ et page de 200 lignes en moins de 0,2 s. Prix d'achat et etiquettes remis a plus tard.
-- Phase 4 (application): version web faite et essayee dans un vrai navigateur (connexion, ajout par numero ou par nom, liste, filtre, valeur, modification, suppression, consultation serveur arrete, francais et anglais, changement de serveur). Servie par Caddy a la meme adresse que l'API. Reste: essai sur telephone, une fois l'acces decide.
+- Phase 4 (application): version web faite et essayee dans un vrai navigateur (connexion, ajout par numero ou par nom, liste, filtre, valeur, modification, suppression, consultation serveur arrete, francais et anglais, changement de serveur). Servie par Caddy a la meme adresse que l'API. Version Android construite et essayee sur emulateur (connexion, ajout, liste, session gardee, consultation serveur arrete, mode sombre). Reste: essai sur un vrai telephone.
 - Phase 5 a 8: a faire. Prealables manuels: `docs/A_FAIRE.md`.
 - Phase 9 (moteur de regles): jalon M0 fait en avance (parseur de texte Oracle et mesure de couverture dans `rules/`). 35,3 % des cartes comprises en entier, 58,4 % en Pauper.
 
@@ -284,7 +284,8 @@ Index:
 
 - Ecran Scan mobile (camera + cadre).
 - OCR local ML Kit.
-- Parser prioritaire: ligne bas de carte (`SET`, `collector_number`, langue); nom en fallback, avec choix de l'edition (cas des cartes anciennes sans numero).
+- Partage avec le jeu (phase 7): le client envoie les lignes de texte lues, avec leur position, et le serveur (Go) rend les cartes candidates. Le parser n'est ecrit et teste qu'une fois.
+- Parser prioritaire, sur le serveur: ligne bas de carte (`SET`, `collector_number`, langue); nom en fallback, avec choix de l'edition (cas des cartes anciennes sans numero).
 - Ecran de confirmation obligatoire (OCR + carte Scryfall resolue avant ajout).
 - Fallbacks: recherche manuelle, import photo.
 - Option secours (plus tard): envoi image au serveur si OCR local echoue.
@@ -304,6 +305,8 @@ Index:
 - Import/export texte (format MTG Arena).
 - Validation basique par format (nombre de cartes, copies comptees par `oracle_id`, legalite Scryfall) en avertissement.
 - Stats deck: courbe de mana, types, couleurs, valeur estimee.
+- Validation, stats et import/export sont calcules par le serveur: le jeu (phase 7) a son propre ecran de deck sur la meme API.
+- Chaque deck porte un numero de version: une modification faite sur une version perimee est refusee, pour que l'application et le jeu ne s'ecrasent pas.
 
 **Tests first (avant implementation)**:
 - Ecrire tests unitaires: regles deck (boards, copies, tailles), import/export Arena (round trip), stats.
@@ -342,13 +345,21 @@ Index:
 - Chaque salle declare son mode (`sandbox` seul au depart), pour pouvoir ajouter `rules` sans changer le protocole existant. Le meme moteur porte les deux.
 - La version des regles (actuelles, 9e edition...) est choisie a la creation de la partie et enregistree avec elle. Seules les cartes deja parues a cette date sont admises (par `oracle_id`, une reedition recente reste jouable). En sandbox elle regle le mulligan et affiche un rappel; en mode `rules`, voir `docs/ENGINE.md` (section 6).
 - Possible plus tard, non construit ici: moteur embarque dans le client (hors ligne, bot) ou partie hebergee par un joueur. Dans ce dernier cas, l'hote peut techniquement lire les cartes cachees: a reserver aux parties entre amis.
-- Client jeu MVP: **Unity (decision prise pour test)**.
-  - Cible initiale: PC natif (Linux/Windows/macOS) pour valider l'ergonomie de table; mobile ensuite.
+- Client jeu: **Unity**, application separee de la collection (Expo).
+  - Cibles: PC (Linux/Windows/macOS) et tablettes (Android, iPad). Le telephone et le navigateur ne sont pas vises.
+  - Ordre: PC d'abord, puis tablette Android, puis iPad (demande un Mac ou une construction en ligne, et un compte Apple payant).
+  - Des le premier ecran: tout se fait au doigt comme a la souris (pas d'action reservee au survol ou au clic droit) et les cartes restent lisibles sur une tablette.
+  - Avant le vrai client, un prototype sur la tablette: une centaine de cartes affichees et animees, fluidite mesuree.
+  - Le jeu permet aussi de construire un deck et de scanner des cartes, sans quitter le jeu:
+    - ecran de deck en C#, sur les routes de la phase 6;
+    - scan sur tablette: camera Unity et ML Kit par un petit module natif (Kotlin, puis Swift), puis la route de reconnaissance de la phase 5, avec la meme confirmation obligatoire;
+    - PC: pas de ML Kit. Le telephone sert de scanner pour le deck ouvert sur le PC; une lecture par webcam est a evaluer plus tard.
+    - ordre: table jouable avec un deck existant, puis ecran de deck, puis scan.
   - Le client Unity gere le rendu plateau/interaction; il appelle l'API Go (auth, decks) et le WS jeu.
   - Le serveur reste autoritaire (moteur Rust pour la validation, Go pour l'ordre, le journal et la reconnexion).
   - Projet dans `/game`; logique cliente (etat, protocole) testee avec Unity Test Framework, rendu valide en smoke manuel.
   - Avant Unity, valider le protocole de bout en bout avec un client Go minimal (celui des tests d'integration).
-  - WebGL Unity possible plus tard, mais lourd; pas prioritaire pour le MVP.
+  - WebGL Unity possible plus tard, mais lourd; non prevu.
 
 **Tests first (avant implementation)**:
 - Ecrire tests unitaires Rust du moteur: validation action, seq monotone, idempotence, replay/snapshot, shuffle seedee deterministe, projection par joueur (aucune information cachee ne fuit).
@@ -423,7 +434,7 @@ Index:
 - Regles en Rust, alimente par un parseur du texte Oracle anglais; Forge en reference.
 - Contrat HTTP ecrit a la main dans `server/openapi.yaml`: les types des clients en sont generes, les tests Go verifient les reponses. Le jeu reste en Protobuf.
 - Import bulk Scryfall `all_cards` comme source principale des cartes et des prix.
-- Client jeu: **Unity** pour le test de la partie jeu (cible initiale PC natif), avec protocole WebSocket binaire + Protobuf vers le back-end Go.
+- Client jeu: **Unity**, un jeu anime sur PC et tablettes (Android, iPad), PC d'abord. Il sait aussi construire un deck et scanner; la collection complete reste dans Expo. Liaison: protocole WebSocket binaire + Protobuf vers le back-end Go.
 
 ## Notes
 
