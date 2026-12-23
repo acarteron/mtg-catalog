@@ -18,14 +18,18 @@ import (
 )
 
 type fakeCatalog struct {
-	resolved cards.Resolved
-	names    []cards.NameEntry
-	err      error
-	limit    int
+	resolved  cards.Resolved
+	names     []cards.NameEntry
+	printings []cards.Resolved
+	err       error
+	limit     int
 }
 
 func (f *fakeCatalog) Resolve(context.Context, string, string, string) (cards.Resolved, error) {
 	return f.resolved, f.err
+}
+func (f *fakeCatalog) Printings(context.Context, string, string) ([]cards.Resolved, error) {
+	return f.printings, f.err
 }
 func (f *fakeCatalog) Search(_ context.Context, _ string, limit int) ([]cards.NameEntry, error) {
 	f.limit = limit
@@ -53,6 +57,7 @@ func callWith(t *testing.T, d api.Deps, method, target, body string, validReques
 	}
 	req := httptest.NewRequest(method, target, strings.NewReader(body))
 	req.Header.Set("Authorization", "Bearer good")
+	req.Header.Set("Idempotency-Key", "test-key-1")
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
 	}

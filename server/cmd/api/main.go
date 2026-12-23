@@ -16,6 +16,7 @@ import (
 	"github.com/acarteron/mtg/server/internal/api"
 	"github.com/acarteron/mtg/server/internal/auth"
 	"github.com/acarteron/mtg/server/internal/cards"
+	"github.com/acarteron/mtg/server/internal/collection"
 	"github.com/acarteron/mtg/server/internal/config"
 	"github.com/acarteron/mtg/server/internal/db"
 	"github.com/acarteron/mtg/server/internal/scryfall"
@@ -109,12 +110,16 @@ func serve(ctx context.Context, cfg config.Config, ln net.Listener) error {
 		}()
 	}
 
+	catalog := cards.Catalog{Reader: store}
 	accounts := auth.New(auth.NewStore(client.Database(cfg.MongoDB)), auth.Options{
 		Secret: cfg.JWTSecret, InviteCode: cfg.InviteCode, TokenLife: tokenLife, Now: time.Now,
 	})
 	ping := func(ctx context.Context) error { return client.Ping(ctx, readpref.Primary()) }
 	srv := &http.Server{Handler: api.NewHandler(api.Deps{
-		Ping: ping, Catalog: cards.Catalog{Reader: store}, Auth: accounts, Origins: cfg.Origins,
+		Ping: ping, Catalog: catalog, Auth: accounts, Origins: cfg.Origins,
+		Collection: collection.Service{
+			Store: collection.NewStore(client.Database(cfg.MongoDB)), Cards: catalog, Now: time.Now,
+		},
 	}), ReadHeaderTimeout: 5 * time.Second}
 	failed := make(chan error, 1)
 	go func() { failed <- srv.Serve(ln) }()

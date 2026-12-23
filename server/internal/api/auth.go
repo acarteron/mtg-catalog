@@ -72,18 +72,27 @@ func login(a Auth) http.HandlerFunc {
 	}
 }
 
+// userHandler is a handler that knows who is calling.
+type userHandler func(w http.ResponseWriter, r *http.Request, userID string)
+
+// anyUser is for routes that answer every user alike.
+func anyUser(h http.HandlerFunc) userHandler {
+	return func(w http.ResponseWriter, r *http.Request, _ string) { h(w, r) }
+}
+
 // signedIn lets only requests with a valid token through.
-func signedIn(a Auth, next http.HandlerFunc) http.HandlerFunc {
+func signedIn(a Auth, next userHandler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		scheme, token, _ := strings.Cut(r.Header.Get("Authorization"), " ")
 		if !strings.EqualFold(scheme, "Bearer") {
 			token = ""
 		}
-		if _, err := a.UserID(token); err != nil {
+		userID, err := a.UserID(token)
+		if err != nil {
 			w.Header().Set("WWW-Authenticate", "Bearer")
 			writeError(w, http.StatusUnauthorized, "unauthorized", "log in first")
 			return
 		}
-		next(w, r)
+		next(w, r, userID)
 	}
 }

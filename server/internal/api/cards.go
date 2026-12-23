@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -12,11 +13,13 @@ import (
 
 	"github.com/acarteron/mtg/server/internal/auth"
 	"github.com/acarteron/mtg/server/internal/cards"
+	"github.com/acarteron/mtg/server/internal/collection"
 )
 
 type Catalog interface {
 	Resolve(ctx context.Context, set, number, lang string) (cards.Resolved, error)
 	Search(ctx context.Context, q string, limit int) ([]cards.NameEntry, error)
+	Printings(ctx context.Context, oracleID, lang string) ([]cards.Resolved, error)
 }
 
 // The JSON types below follow openapi.yaml, which is the contract.
@@ -118,14 +121,9 @@ func resolveCard(catalog Catalog) http.HandlerFunc {
 func searchCards(catalog Catalog) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		limit := 20
-		if s := q.Get("limit"); s != "" {
-			n, err := strconv.Atoi(s)
-			if err != nil || n < 1 || n > 50 {
-				writeError(w, http.StatusBadRequest, "invalid_request", "limit must be between 1 and 50")
-				return
-			}
-			limit = n
+		limit, ok := readLimit(w, r, 20, 50)
+		if !ok {
+			return
 		}
 		if len(q.Get("q")) > 800 {
 			writeError(w, http.StatusBadRequest, "invalid_request", "q is too long")
@@ -146,11 +144,49 @@ func searchCards(catalog Catalog) http.HandlerFunc {
 	}
 }
 
+func listPrintings(catalog Catalog) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+		defer cancel()
+		found, err := catalog.Printings(ctx, r.PathValue("oracle_id"), r.URL.Query().Get("lang"))
+		if err != nil {
+			fail(w, r, err)
+			return
+		}
+		printings := make([]cardJSON, 0, len(found))
+		for _, p := range found {
+			printings = append(printings, toCard(p))
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"printings": printings})
+	}
+}
+
+// readLimit reads the page size, or answers 400.
+func readLimit(w http.ResponseWriter, r *http.Request, def, most int) (int, bool) {
+	s := r.URL.Query().Get("limit")
+	if s == "" {
+		return def, true
+	}
+	n, err := strconv.Atoi(s)
+	if err != nil || n < 1 || n > most {
+		writeError(w, http.StatusBadRequest, "invalid_request", fmt.Sprintf("limit must be between 1 and %d", most))
+		return 0, false
+	}
+	return n, true
+}
+
 // fail answers with the error, and keeps the details of an unexpected one in the log.
 func fail(w http.ResponseWriter, r *http.Request, err error) {
+	var exists collection.VariantExistsError
 	switch {
+	case errors.As(err, &exists):
+		writeJSON(w, http.StatusConflict, map[string]any{"error": map[string]string{
+			"code": "variant_exists", "message": err.Error(), "existing_id": exists.ID,
+		}})
+	case errors.Is(err, collection.ErrNotFound):
+		writeError(w, http.StatusNotFound, "item_not_found", err.Error())
 	case errors.Is(err, cards.ErrNotFound):
-		writeError(w, http.StatusNotFound, "card_not_found", "no card with this set and number")
+		writeError(w, http.StatusNotFound, "card_not_found", "card not found")
 	case errors.Is(err, auth.ErrClosed):
 		writeError(w, http.StatusForbidden, "registration_closed", err.Error())
 	case errors.Is(err, auth.ErrInvite):
@@ -159,7 +195,7 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, http.StatusConflict, "email_taken", err.Error())
 	case errors.Is(err, auth.ErrCredentials):
 		writeError(w, http.StatusUnauthorized, "invalid_credentials", err.Error())
-	case errors.Is(err, cards.ErrInvalid), errors.Is(err, auth.ErrInvalid):
+	case errors.Is(err, cards.ErrInvalid), errors.Is(err, auth.ErrInvalid), errors.Is(err, collection.ErrInvalid):
 		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
 	default:
 		log.Printf("%s %s: %v", r.Method, r.URL.Path, err)

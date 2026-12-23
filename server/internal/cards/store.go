@@ -78,10 +78,51 @@ func (s *MongoStore) SearchNames(ctx context.Context, folded string, limit int) 
 }
 
 func (s *MongoStore) Printings(ctx context.Context, set string, numbers []string) ([]Card, error) {
-	cur, err := s.cards.Find(ctx, bson.D{
+	return s.find(ctx, bson.D{
 		{Key: "set", Value: set},
 		{Key: "collector_number", Value: bson.D{{Key: "$in", Value: numbers}}},
 	})
+}
+
+func (s *MongoStore) CardsByID(ctx context.Context, ids []string) ([]Card, error) {
+	var out []Card
+	for some := range slices.Chunk(ids, BatchSize) {
+		found, err := s.find(ctx, bson.D{{Key: "scryfall_id", Value: bson.D{{Key: "$in", Value: some}}}})
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, found...)
+	}
+	return out, nil
+}
+
+func (s *MongoStore) CardsByOracle(ctx context.Context, oracleID string) ([]Card, error) {
+	return s.find(ctx, bson.D{{Key: "oracle_id", Value: oracleID}})
+}
+
+func (s *MongoStore) EnglishPrintings(ctx context.Context, keys []PrintKey) ([]Card, error) {
+	// By set, so that each set is one range of the index.
+	numbers := map[string][]string{}
+	for _, k := range keys {
+		numbers[k.Set] = append(numbers[k.Set], k.Number)
+	}
+	var out []Card
+	for set, list := range numbers {
+		found, err := s.find(ctx, bson.D{
+			{Key: "set", Value: set},
+			{Key: "collector_number", Value: bson.D{{Key: "$in", Value: list}}},
+			{Key: "lang", Value: "en"},
+		})
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, found...)
+	}
+	return out, nil
+}
+
+func (s *MongoStore) find(ctx context.Context, filter bson.D) ([]Card, error) {
+	cur, err := s.cards.Find(ctx, filter)
 	if err != nil {
 		return nil, err
 	}

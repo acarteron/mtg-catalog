@@ -21,7 +21,15 @@ type Reader interface {
 	// Printings returns the cards of a set with one of these numbers, in every language.
 	Printings(ctx context.Context, set string, numbers []string) ([]Card, error)
 	SearchNames(ctx context.Context, folded string, limit int) ([]NameEntry, error)
+	CardsByID(ctx context.Context, ids []string) ([]Card, error)
+	CardsByOracle(ctx context.Context, oracleID string) ([]Card, error)
+	EnglishPrintings(ctx context.Context, keys []PrintKey) ([]Card, error)
 }
+
+// PrintKey identifies an edition of a card, all languages together.
+type PrintKey struct{ Set, Number string }
+
+func (c Card) Key() PrintKey { return PrintKey{c.Set, c.CollectorNumber} }
 
 // Catalog answers questions about cards from the imported data.
 type Catalog struct{ Reader Reader }
@@ -31,6 +39,16 @@ type Resolved struct {
 	Prices []Price
 	// The card does not exist in the language asked for.
 	LangFallback bool
+}
+
+// Price returns the price of a finish, without amount when there is none.
+func (r Resolved) Price(finish string) Price {
+	for _, p := range r.Prices {
+		if p.Finish == finish {
+			return p
+		}
+	}
+	return Price{Finish: finish}
 }
 
 // Price of one finish, in cents. EUR is nil when unknown.
@@ -120,4 +138,70 @@ func (c Catalog) Search(ctx context.Context, q string, limit int) ([]NameEntry, 
 		return nil, fmt.Errorf("%w: at least 2 letters or digits", ErrInvalid)
 	}
 	return c.Reader.SearchNames(ctx, q, limit)
+}
+
+// ByIDs returns the cards that exist among ids, with their prices.
+func (c Catalog) ByIDs(ctx context.Context, ids []string) (map[string]Resolved, error) {
+	found, err := c.Reader.CardsByID(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	var keys []PrintKey
+	for _, card := range found {
+		if card.Lang != "en" {
+			keys = append(keys, card.Key())
+		}
+	}
+	english, err := c.Reader.EnglishPrintings(ctx, keys)
+	if err != nil {
+		return nil, err
+	}
+	byKey := make(map[PrintKey]*Card, len(english))
+	for i := range english {
+		byKey[english[i].Key()] = &english[i]
+	}
+	out := make(map[string]Resolved, len(found))
+	for _, card := range found {
+		out[card.ScryfallID] = Resolved{Card: card, Prices: PricesOf(card, byKey[card.Key()])}
+	}
+	return out, nil
+}
+
+// HasLanguage tells whether the edition of card exists in lang.
+func (c Catalog) HasLanguage(ctx context.Context, card Card, lang string) (bool, error) {
+	same, err := c.Reader.Printings(ctx, card.Set, []string{card.CollectorNumber})
+	return slices.ContainsFunc(same, func(o Card) bool { return o.Lang == lang }), err
+}
+
+// Printings lists the paper editions of a card, most recent first.
+func (c Catalog) Printings(ctx context.Context, oracleID, lang string) ([]Resolved, error) {
+	lang, err := normalize.Lang(lang)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
+	found, err := c.Reader.CardsByOracle(ctx, oracleID)
+	if err != nil {
+		return nil, err
+	}
+	editions := map[PrintKey][]Card{}
+	for _, card := range found {
+		if !card.Digital {
+			editions[card.Key()] = append(editions[card.Key()], card)
+		}
+	}
+	if len(editions) == 0 {
+		return nil, ErrNotFound
+	}
+	out := make([]Resolved, 0, len(editions))
+	for _, same := range editions {
+		out = append(out, pick(same, lang))
+	}
+	slices.SortFunc(out, func(a, b Resolved) int {
+		return cmp.Or(
+			cmp.Compare(b.Card.ReleasedAt, a.Card.ReleasedAt),
+			cmp.Compare(a.Card.Set, b.Card.Set),
+			cmp.Compare(a.Card.CollectorNumber, b.Card.CollectorNumber),
+		)
+	})
+	return out, nil
 }

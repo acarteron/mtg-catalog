@@ -21,6 +21,18 @@ func (s shelf) Printings(_ context.Context, set string, numbers []string) ([]car
 	}
 	return out, nil
 }
+func (s shelf) CardsByID(_ context.Context, ids []string) ([]cards.Card, error) {
+	return s.where(func(c cards.Card) bool { return slices.Contains(ids, c.ScryfallID) }), nil
+}
+func (s shelf) CardsByOracle(_ context.Context, id string) ([]cards.Card, error) {
+	return s.where(func(c cards.Card) bool { return c.OracleID == id }), nil
+}
+func (s shelf) EnglishPrintings(_ context.Context, keys []cards.PrintKey) ([]cards.Card, error) {
+	return s.where(func(c cards.Card) bool { return c.Lang == "en" && slices.Contains(keys, c.Key()) }), nil
+}
+func (s shelf) where(ok func(cards.Card) bool) []cards.Card {
+	return slices.DeleteFunc(slices.Clone(s), func(c cards.Card) bool { return !ok(c) })
+}
 func (shelf) SearchNames(context.Context, string, int) ([]cards.NameEntry, error) { return nil, nil }
 
 func printing(id, number, lang string, eur, foil *int64) cards.Card {
@@ -143,5 +155,50 @@ func TestNames_OneEntryPerCard_RecentEnglishPaperPrinting(t *testing.T) {
 	want := []string{"bolt", "foudre", "lightning bolt"}
 	if got[0].ScryfallID != "new" || got[0].Rank != 5 || !reflect.DeepEqual(got[0].Terms, want) {
 		t.Fatalf("got %+v", got[0])
+	}
+}
+
+func TestByIDs_EstimatesFromEnglish(t *testing.T) {
+	c := cards.Catalog{Reader: shelf{
+		printing("en", "1", "en", cents(100), nil), printing("fr", "1", "fr", nil, nil), printing("ja", "2", "ja", nil, nil),
+	}}
+	got, err := c.ByIDs(context.Background(), []string{"en", "fr", "ja", "gone"})
+	if err != nil || len(got) != 3 {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+	if p := got["fr"].Price("nonfoil"); *p.EUR != 100 || !p.Estimated {
+		t.Errorf("fr: %+v", p)
+	}
+	if p := got["en"].Price("nonfoil"); *p.EUR != 100 || p.Estimated {
+		t.Errorf("en: %+v", p)
+	}
+	if p := got["ja"].Price("nonfoil"); p.EUR != nil || p.Estimated || p.Finish != "nonfoil" {
+		t.Errorf("ja: %+v", p)
+	}
+}
+
+func TestPrintings_OnePerEditionRecentFirstPaperOnly(t *testing.T) {
+	with := func(id, number, lang, date string, digital bool) cards.Card {
+		c := printing(id, number, lang, nil, nil)
+		c.OracleID, c.ReleasedAt, c.Digital = "o", date, digital
+		return c
+	}
+	c := cards.Catalog{Reader: shelf{
+		with("old-en", "1", "en", "2000-01-01", false), with("old-fr", "1", "fr", "2000-01-01", false),
+		with("new-en", "2", "en", "2020-01-01", false), with("arena", "3", "en", "2025-01-01", true),
+	}}
+	got, err := c.Printings(context.Background(), "o", "fr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, r := range got {
+		ids = append(ids, r.Card.ScryfallID)
+	}
+	if !reflect.DeepEqual(ids, []string{"new-en", "old-fr"}) {
+		t.Fatalf("got %v", ids)
+	}
+	if _, err := c.Printings(context.Background(), "nothing", "fr"); !errors.Is(err, cards.ErrNotFound) {
+		t.Errorf("unknown card: %v", err)
 	}
 }

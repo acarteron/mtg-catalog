@@ -148,6 +148,176 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "500": { $ref: "#/components/responses/Error" }
+  /api/cards/{oracle_id}/printings:
+    get:
+      operationId: listPrintings
+      summary: Every edition of a card, most recent first
+      description: One entry per set and number, in the language asked for when it exists, else in English.
+      security: [{ bearer: [] }]
+      parameters:
+        - name: oracle_id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: lang
+          in: query
+          schema: { type: string, default: en }
+      responses:
+        "200":
+          description: The editions
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [printings]
+                properties:
+                  printings:
+                    type: array
+                    items: { $ref: "#/components/schemas/Card" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /api/collection:
+    get:
+      operationId: listCollection
+      summary: The cards of the user, last changed first
+      security: [{ bearer: [] }]
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+        - name: cursor
+          in: query
+          description: The `next_cursor` of the previous page.
+          schema: { type: string }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Item" }
+                  next_cursor: { type: string, nullable: true, description: Null on the last page. }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: addToCollection
+      summary: Add copies of a card
+      description: |
+        Adds `quantity` to the line of this variant (card, finish, condition, language), created if
+        needed. Sending the same request again with the same key changes nothing.
+      security: [{ bearer: [] }]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Made by the client for each addition, and kept when retrying.
+          schema: { type: string, minLength: 8, maxLength: 100 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [scryfall_id, quantity, condition, finish]
+              properties:
+                scryfall_id: { type: string }
+                quantity: { type: integer, minimum: 1, maximum: 10000 }
+                condition: { $ref: "#/components/schemas/Condition" }
+                finish: { $ref: "#/components/schemas/Finish" }
+                language:
+                  type: string
+                  description: |
+                    Language of the copy: that of the card by default. It may only differ when
+                    Scryfall has no printing in this language.
+      responses:
+        "200":
+          description: The line after the addition
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Item" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /api/collection/value:
+    get:
+      operationId: collectionValue
+      summary: Market value of the collection
+      description: Market prices by edition and finish. The condition of the copies is not considered.
+      security: [{ bearer: [] }]
+      responses:
+        "200":
+          description: Counts are in copies
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [total_eur_cents, copies, estimated_copies, unpriced_copies]
+                properties:
+                  total_eur_cents: { type: integer, format: int64 }
+                  copies: { type: integer }
+                  estimated_copies: { type: integer, description: Counted with the English price. }
+                  unpriced_copies: { type: integer, description: Left out of the total. }
+        "401": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /api/collection/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    patch:
+      operationId: updateItem
+      summary: Change a line
+      description: |
+        Sets the given fields. When the change leads to a variant the user already has, nothing is
+        merged: the answer is 409 with the `existing_id` of that line.
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                quantity: { type: integer, minimum: 1, maximum: 10000 }
+                condition: { $ref: "#/components/schemas/Condition" }
+                finish: { $ref: "#/components/schemas/Finish" }
+                language: { type: string }
+      responses:
+        "200":
+          description: The line after the change
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Item" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteItem
+      summary: Remove a line
+      security: [{ bearer: [] }]
+      responses:
+        "204": { description: Removed }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -185,8 +355,9 @@ components:
           properties:
             code:
               type: string
-              enum: [invalid_request, card_not_found, internal, unauthorized, invalid_credentials, registration_closed, invalid_invite, email_taken, rate_limited]
+              enum: [invalid_request, card_not_found, internal, unauthorized, invalid_credentials, registration_closed, invalid_invite, email_taken, rate_limited, item_not_found, variant_exists]
             message: { type: string }
+            existing_id: { type: string, description: With variant_exists only. }
     Session:
       type: object
       additionalProperties: false
@@ -209,12 +380,32 @@ components:
         small: { type: string }
         normal: { type: string }
         large: { type: string }
+    Condition: { type: string, enum: [NM, LP, MP, HP, DMG] }
+    Finish: { type: string, enum: [nonfoil, foil, etched] }
+    Item:
+      type: object
+      additionalProperties: false
+      required: [id, scryfall_id, quantity, condition, finish, language, price, card, created_at, updated_at]
+      properties:
+        id: { type: string }
+        scryfall_id: { type: string }
+        quantity: { type: integer }
+        condition: { $ref: "#/components/schemas/Condition" }
+        finish: { $ref: "#/components/schemas/Finish" }
+        language: { type: string }
+        price: { $ref: "#/components/schemas/Price" }
+        card:
+          nullable: true
+          description: Null if Scryfall withdrew the card.
+          allOf: [{ $ref: "#/components/schemas/Card" }]
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
     Price:
       type: object
       additionalProperties: false
       required: [finish, eur_cents, estimated]
       properties:
-        finish: { type: string, enum: [nonfoil, foil, etched] }
+        finish: { $ref: "#/components/schemas/Finish" }
         eur_cents:
           type: integer
           format: int64

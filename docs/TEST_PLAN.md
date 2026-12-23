@@ -139,9 +139,11 @@ Import bulk (fixture reduite):
 - `PATCH`: valeurs absolues, rejouable sans changer le resultat.
 - Suppression: refuse si ressource d'un autre utilisateur.
 - Calcul valeur collection: somme `quantity * prix` selon finish/devise.
-- Prix absent dans la langue de la carte: prix de l'impression `en` (meme set/numero/finish), compte dans `estimated_count`.
-- Aucun prix EUR (dont `etched`): exclu du total, compte dans `unpriced_count`.
-- Pagination/tri liste (`updated_at desc`) au niveau logique (si present).
+- Prix absent dans la langue de la carte: prix de l'impression `en` (meme set/numero/finish), compte dans `estimated_copies`.
+- Aucun prix EUR (dont `etched`): exclu du total, compte dans `unpriced_copies`.
+- Pagination/tri liste (`updated_at desc`): aucune ligne perdue ni repetee, curseur invalide refuse.
+- Finish absent de la carte ou langue pour laquelle une autre carte existe: refuse.
+- Carte retiree du catalogue: la ligne reste visible, sans carte ni prix.
 
 ### 5.6 Serveur: decks
 - Ajout carte: increment quantite.

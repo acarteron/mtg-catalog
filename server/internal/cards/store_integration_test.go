@@ -81,6 +81,25 @@ func TestStore_UpsertsAndRemembersTheImport(t *testing.T) {
 		t.Fatalf("printings: %d, %v", len(found), err)
 	}
 
+	if got, err := store.CardsByID(ctx, []string{"s1", "nope"}); err != nil || len(got) != 1 {
+		t.Fatalf("by id: %d, %v", len(got), err)
+	}
+	if got, err := store.CardsByOracle(ctx, "o1"); err != nil || len(got) != 2 {
+		t.Fatalf("by oracle id: %d, %v", len(got), err)
+	}
+	english := card
+	english.ScryfallID, english.Lang = "s-en", "en"
+	if err := store.UpsertCards(ctx, []cards.Card{english}); err != nil {
+		t.Fatal(err)
+	}
+	keys := []cards.PrintKey{{Set: "2x2", Number: "117"}, {Set: "2x2", Number: "1"}}
+	if got, err := store.EnglishPrintings(ctx, keys); err != nil || len(got) != 1 || got[0].ScryfallID != "s-en" {
+		t.Fatalf("english: %+v, %v", got, err)
+	}
+	if got, err := store.EnglishPrintings(ctx, nil); err != nil || len(got) != 0 {
+		t.Fatalf("english of nothing: %+v, %v", got, err)
+	}
+
 	want := cards.ImportState{CheckedAt: source.Add(time.Hour), SourceUpdatedAt: source, Imported: 2}
 	if err := store.SaveImportState(ctx, want); err != nil {
 		t.Fatal(err)

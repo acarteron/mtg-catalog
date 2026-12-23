@@ -4,7 +4,7 @@ Backend API, and later the realtime server, for the MTG app.
 
 ## Status
 
-Phase 2 done: configuration, Mongo connection, indexes at startup, `/healthz`, normalization rules. Phase 3 in progress: weekly card import from Scryfall. Routes: accounts, `cards/resolve` and `cards/search` (these need a token). The HTTP contract is `openapi.yaml`: change it first, the tests check every response against it.
+Phase 2 done: configuration, Mongo connection, indexes at startup, `/healthz`, normalization rules. Phase 3 done: weekly card import from Scryfall, accounts, cards (resolve, search, printings) and the collection. All routes but the accounts need a token. The HTTP contract is `openapi.yaml`: change it first, the tests check every response against it.
 
 ## Commands
 
