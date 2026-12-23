@@ -14,12 +14,16 @@ import (
 	"time"
 
 	"github.com/acarteron/mtg/server/internal/api"
+	"github.com/acarteron/mtg/server/internal/auth"
 	"github.com/acarteron/mtg/server/internal/cards"
 	"github.com/acarteron/mtg/server/internal/config"
 	"github.com/acarteron/mtg/server/internal/db"
 	"github.com/acarteron/mtg/server/internal/scryfall"
 	"go.mongodb.org/mongo-driver/v2/mongo/readpref"
 )
+
+// A phone app stays logged in for a month.
+const tokenLife = 30 * 24 * time.Hour
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -105,8 +109,13 @@ func serve(ctx context.Context, cfg config.Config, ln net.Listener) error {
 		}()
 	}
 
+	accounts := auth.New(auth.NewStore(client.Database(cfg.MongoDB)), auth.Options{
+		Secret: cfg.JWTSecret, InviteCode: cfg.InviteCode, TokenLife: tokenLife, Now: time.Now,
+	})
 	ping := func(ctx context.Context) error { return client.Ping(ctx, readpref.Primary()) }
-	srv := &http.Server{Handler: api.NewHandler(ping, cards.Catalog{Reader: store}), ReadHeaderTimeout: 5 * time.Second}
+	srv := &http.Server{Handler: api.NewHandler(api.Deps{
+		Ping: ping, Catalog: cards.Catalog{Reader: store}, Auth: accounts, Origins: cfg.Origins,
+	}), ReadHeaderTimeout: 5 * time.Second}
 	failed := make(chan error, 1)
 	go func() { failed <- srv.Serve(ln) }()
 	log.Printf("api listening on %s", ln.Addr())

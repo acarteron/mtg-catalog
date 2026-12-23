@@ -1,0 +1,89 @@
+package api
+
+import (
+	"context"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/acarteron/mtg/server/internal/auth"
+)
+
+type Auth interface {
+	Register(ctx context.Context, email, password, invite string) (auth.Session, error)
+	Login(ctx context.Context, email, password string) (auth.Session, error)
+	UserID(token string) (string, error)
+}
+
+type sessionJSON struct {
+	Token     string    `json:"token"`
+	ExpiresAt time.Time `json:"expires_at"`
+	User      userJSON  `json:"user"`
+}
+
+type userJSON struct {
+	ID    string `json:"id"`
+	Email string `json:"email"`
+}
+
+func writeSession(w http.ResponseWriter, status int, s auth.Session) {
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, status, sessionJSON{s.Token, s.ExpiresAt, userJSON{s.User.ID, s.User.Email}})
+}
+
+func register(a Auth) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Email      string `json:"email"`
+			Password   string `json:"password"`
+			InviteCode string `json:"invite_code"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+		defer cancel()
+		s, err := a.Register(ctx, in.Email, in.Password, in.InviteCode)
+		if err != nil {
+			fail(w, r, err)
+			return
+		}
+		writeSession(w, http.StatusCreated, s)
+	}
+}
+
+func login(a Auth) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Email    string `json:"email"`
+			Password string `json:"password"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+		defer cancel()
+		s, err := a.Login(ctx, in.Email, in.Password)
+		if err != nil {
+			fail(w, r, err)
+			return
+		}
+		writeSession(w, http.StatusOK, s)
+	}
+}
+
+// signedIn lets only requests with a valid token through.
+func signedIn(a Auth, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		scheme, token, _ := strings.Cut(r.Header.Get("Authorization"), " ")
+		if !strings.EqualFold(scheme, "Bearer") {
+			token = ""
+		}
+		if _, err := a.UserID(token); err != nil {
+			w.Header().Set("WWW-Authenticate", "Bearer")
+			writeError(w, http.StatusUnauthorized, "unauthorized", "log in first")
+			return
+		}
+		next(w, r)
+	}
+}

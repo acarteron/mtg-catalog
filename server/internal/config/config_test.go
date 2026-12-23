@@ -1,6 +1,7 @@
 package config_test
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/acarteron/mtg/server/internal/config"
@@ -25,7 +26,7 @@ func TestLoad_Defaults(t *testing.T) {
 		ScryfallAgent: config.DefaultScryfallAgent,
 		CardsSyncDays: 7,
 	}
-	if c != want {
+	if !reflect.DeepEqual(c, want) {
 		t.Fatalf("got %+v want %+v", c, want)
 	}
 }
@@ -38,13 +39,13 @@ func TestLoad_ReadsEnvironment(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	want := config.Config{Addr: ":9", MongoURI: "mongodb://m", MongoDB: "d", JWTSecret: secret, ScryfallAgent: config.DefaultScryfallAgent, CardsSyncDays: 7}
-	if c != want {
+	if !reflect.DeepEqual(c, want) {
 		t.Fatalf("got %+v want %+v", c, want)
 	}
 }
 
 func TestLoad_RefusesMissingOrExampleSecret(t *testing.T) {
-	for _, v := range []string{"", "   ", "dev-change-me", "change-me", " change-me "} {
+	for _, v := range []string{"", "   ", "dev-change-me", "change-me", " change-me ", "too-short-to-be-random"} {
 		if _, err := load(map[string]string{"JWT_SECRET": v}); err == nil {
 			t.Errorf("secret %q: expected error", v)
 		}
@@ -71,5 +72,20 @@ func TestLoad_CardsSyncDays_InvalidValuesFallBack(t *testing.T) {
 		if err != nil || c.CardsSyncDays != want {
 			t.Errorf("%q: got %d, %v", v, c.CardsSyncDays, err)
 		}
+	}
+}
+
+func TestLoad_AccountsAndOrigins(t *testing.T) {
+	c, err := load(map[string]string{
+		"JWT_SECRET": secret, "REGISTRATION_INVITE_CODE": " code ", "CORS_ORIGINS": "https://a.example, https://b.example/,",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.InviteCode != "code" || !reflect.DeepEqual(c.Origins, []string{"https://a.example", "https://b.example"}) {
+		t.Fatalf("got %+v", c)
+	}
+	if _, err := load(map[string]string{"JWT_SECRET": secret, "CORS_ORIGINS": "*"}); err == nil {
+		t.Fatal("a wildcard origin must be refused")
 	}
 }

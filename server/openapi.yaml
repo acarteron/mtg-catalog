@@ -23,9 +23,62 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Health" }
+  /api/auth/register:
+    post:
+      operationId: register
+      summary: Create an account with an invite code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password, invite_code]
+              properties:
+                email: { type: string, maxLength: 254 }
+                password: { type: string, minLength: 10, maxLength: 200 }
+                invite_code: { type: string }
+      responses:
+        "201":
+          description: Account created and logged in
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Error" }
+  /api/auth/login:
+    post:
+      operationId: login
+      summary: Get a token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password]
+              properties:
+                email: { type: string }
+                password: { type: string }
+      responses:
+        "200":
+          description: Logged in
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Error" }
   /api/cards/resolve:
     post:
       operationId: resolveCard
+      security: [{ bearer: [] }]
       summary: Find the exact printing from what is written on the card
       description: |
         Case and leading zeros of the collector number do not matter. When the card does not exist in
@@ -59,11 +112,13 @@ paths:
                   card: { $ref: "#/components/schemas/Card" }
                   lang_fallback: { type: boolean }
         "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "500": { $ref: "#/components/responses/Error" }
   /api/cards/search:
     get:
       operationId: searchCards
+      security: [{ bearer: [] }]
       summary: Autocomplete a card name, in any language
       description: |
         Matches the start of any word of the name, ignoring case, accents and punctuation. One result
@@ -91,9 +146,21 @@ paths:
                     type: array
                     items: { $ref: "#/components/schemas/CardName" }
         "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
         "500": { $ref: "#/components/responses/Error" }
 components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
   responses:
+    RateLimited:
+      description: Too many attempts from this address
+      headers:
+        Retry-After:
+          description: Seconds to wait
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
     Error:
       description: The request failed
       content:
@@ -118,8 +185,22 @@ components:
           properties:
             code:
               type: string
-              enum: [invalid_request, card_not_found, internal]
+              enum: [invalid_request, card_not_found, internal, unauthorized, invalid_credentials, registration_closed, invalid_invite, email_taken, rate_limited]
             message: { type: string }
+    Session:
+      type: object
+      additionalProperties: false
+      required: [token, expires_at, user]
+      properties:
+        token: { type: string, description: "Send it as `Authorization: Bearer <token>`." }
+        expires_at: { type: string, format: date-time }
+        user:
+          type: object
+          additionalProperties: false
+          required: [id, email]
+          properties:
+            id: { type: string }
+            email: { type: string }
     Images:
       type: object
       additionalProperties: false

@@ -7,7 +7,10 @@ import (
 	"strings"
 )
 
-var ErrInsecureSecret = errors.New("JWT_SECRET is missing or is an example value: set a random one")
+var (
+	ErrInsecureSecret = errors.New("JWT_SECRET is missing or shorter than 32 characters: set a random one")
+	ErrOrigin         = errors.New("CORS_ORIGINS: give exact origins such as https://app.example, not *")
+)
 
 // DefaultScryfallAgent names the application, which is what Scryfall asks of the User-Agent.
 const DefaultScryfallAgent = "mtg-catalog/0.1"
@@ -17,6 +20,10 @@ type Config struct {
 	MongoURI  string
 	MongoDB   string
 	JWTSecret string
+	// InviteCode is asked to register. Empty: registration is closed.
+	InviteCode string
+	// Origins of the web pages allowed to call the API.
+	Origins []string
 	// ScryfallAgent identifies this server to Scryfall. Empty: no call is made to Scryfall.
 	ScryfallAgent string
 	// CardsSyncDays is the number of days between two card imports.
@@ -46,9 +53,17 @@ func Load(getenv func(string) string) (Config, error) {
 	if c.ScryfallAgent == "" || strings.Contains(c.ScryfallAgent, "you@example.com") {
 		c.ScryfallAgent = DefaultScryfallAgent
 	}
-	switch c.JWTSecret {
-	case "", "dev-change-me", "change-me":
+	if len(c.JWTSecret) < 32 {
 		return Config{}, ErrInsecureSecret
+	}
+	c.InviteCode = strings.TrimSpace(getenv("REGISTRATION_INVITE_CODE"))
+	for o := range strings.SplitSeq(getenv("CORS_ORIGINS"), ",") {
+		if o = strings.TrimSuffix(strings.TrimSpace(o), "/"); o != "" {
+			if strings.Contains(o, "*") {
+				return Config{}, ErrOrigin
+			}
+			c.Origins = append(c.Origins, o)
+		}
 	}
 	return c, nil
 }

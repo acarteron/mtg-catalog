@@ -45,6 +45,7 @@ Mesure du 2026-12-23, catalogue complet: environ 180 Mo pour la base, 65 Mo par 
 
 ## Avant d'enregistrer de vraies cartes
 
+- [ ] Choisir un code d'invitation, le mettre dans `REGISTRATION_INVITE_CODE` (`deploy/.env`), lancer `docker compose up -d`, puis creer son compte.
 - [ ] Choisir ou copier `deploy/backups/` (autre machine, disque externe, stockage distant). Les archives sont aujourd'hui sur le meme disque que la base.
 - [ ] Automatiser cette copie. Les fichiers appartiennent a root.
 - [ ] Faire une restauration d'essai dans `mtg_check` (voir `deploy/README.md`).

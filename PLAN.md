@@ -156,7 +156,7 @@ Index:
 - Phase 0 (Cadrage): fait. Mono-repo cree (`app/`, `server/`, `proto/`, `deploy/`), conventions figees dans le plan, `docs/TEST_PLAN.md` redige, skill `test-first` ajoute.
 - Phase 1 (Infra Docker): fait (smoke test). `deploy/docker-compose.yml`, `deploy/Caddyfile`, `deploy/.env.example`, `deploy/smoke.sh` et `server/Dockerfile` en place. Smoke test OK (`docker compose up -d --build` + `GET /healthz` => `{"ok":true}`).
 - Phase 2 (DB/index): fait. Connexion Mongo et index au demarrage, `/healthz` lie a Mongo (503 si Mongo est arrete), secret JWT obligatoire, API liee a `127.0.0.1`, sauvegarde quotidienne et restauration testees (`deploy/test.sh`, `deploy/smoke.sh`). Validation de schema Mongo non retenue: les donnees sont validees par l'API.
-- Phase 3 (API catalogue/collection): en cours. Import bulk Scryfall fait et teste en conditions reelles (2026-12-23: 552 385 cartes, aucun refus, 2 min 12 s), lance par l'API: import hebdomadaire (`CARDS_SYNC_DAYS`), seulement si le fichier a change; `api sync` force un import; nouvel essai une heure apres un echec. Mesure: seules 1119 cartes francaises sur 60 634 ont un prix EUR, contre 99 386 sur 117 653 en anglais; le repli sur l'impression `en` est indispensable. Contrat `server/openapi.yaml` et routes `cards/resolve` et `cards/search` faits et testes sur le catalogue reel. Reste: comptes, collection, liste des editions d'une carte.
+- Phase 3 (API catalogue/collection): en cours. Import bulk Scryfall fait et teste en conditions reelles (2026-12-23: 552 385 cartes, aucun refus, 2 min 12 s), lance par l'API: import hebdomadaire (`CARDS_SYNC_DAYS`), seulement si le fichier a change; `api sync` force un import; nouvel essai une heure apres un echec. Mesure: seules 1119 cartes francaises sur 60 634 ont un prix EUR, contre 99 386 sur 117 653 en anglais; le repli sur l'impression `en` est indispensable. Contrat `server/openapi.yaml` et routes `cards/resolve` et `cards/search` faits et testes sur le catalogue reel. Comptes faits et testes (inscription sur invitation, connexion, routes protegees, limite de tentatives, CORS). Reste: collection, liste des editions d'une carte.
 - Phase 4 a 8: a faire. Prealables manuels: `docs/A_FAIRE.md`.
 - Phase 9 (moteur de regles): jalon M0 fait en avance (parseur de texte Oracle et mesure de couverture dans `rules/`). 35,3 % des cartes comprises en entier, 58,4 % en Pauper.
 
@@ -208,9 +208,11 @@ Index:
 **But**: coeur metier testable sans UI.
 - Auth:
   - `POST /api/auth/register`
-  - `POST /api/auth/login` (JWT avec expiration)
+  - `POST /api/auth/login` (JWT, 30 jours; pas de revocation individuelle: changer `JWT_SECRET` deconnecte tout le monde)
+  - mots de passe de 10 a 200 caracteres, haches avec Argon2id
   - multi-utilisateur; inscription sur invitation (`REGISTRATION_INVITE_CODE`, inscription fermee si absent)
-  - rate limit sur `register`/`login`, CORS strict (origines configurees)
+  - rate limit sur `register`/`login`: 20 tentatives par adresse et par quart d'heure, en memoire; CORS strict (`CORS_ORIGINS`)
+  - toutes les autres routes `/api` demandent un token, recherche de cartes comprise
 - Import bulk Scryfall (a faire en premier):
   - `all_cards` (toutes les langues; `default_cards` est surtout en anglais), lu en streaming (fichier JSONL compresse, champ `jsonl_download_uri`), ecrit par lots;
   - upsert par `scryfall_id`, relancable sans doublon; un import interrompu laisse le cache utilisable;

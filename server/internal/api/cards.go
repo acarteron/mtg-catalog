@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/acarteron/mtg/server/internal/auth"
 	"github.com/acarteron/mtg/server/internal/cards"
 )
 
@@ -97,8 +98,7 @@ func resolveCard(catalog Catalog) http.HandlerFunc {
 			CollectorNumber string `json:"collector_number"`
 			Lang            string `json:"lang"`
 		}
-		if err := readJSON(w, r, &in); err != nil {
-			writeError(w, http.StatusBadRequest, "invalid_request", "invalid JSON body: "+err.Error())
+		if !decode(w, r, &in) {
 			return
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
@@ -151,12 +151,29 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, cards.ErrNotFound):
 		writeError(w, http.StatusNotFound, "card_not_found", "no card with this set and number")
-	case errors.Is(err, cards.ErrInvalid):
+	case errors.Is(err, auth.ErrClosed):
+		writeError(w, http.StatusForbidden, "registration_closed", err.Error())
+	case errors.Is(err, auth.ErrInvite):
+		writeError(w, http.StatusForbidden, "invalid_invite", err.Error())
+	case errors.Is(err, auth.ErrEmailTaken):
+		writeError(w, http.StatusConflict, "email_taken", err.Error())
+	case errors.Is(err, auth.ErrCredentials):
+		writeError(w, http.StatusUnauthorized, "invalid_credentials", err.Error())
+	case errors.Is(err, cards.ErrInvalid), errors.Is(err, auth.ErrInvalid):
 		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
 	default:
 		log.Printf("%s %s: %v", r.Method, r.URL.Path, err)
 		writeError(w, http.StatusInternalServerError, "internal", "internal error")
 	}
+}
+
+// decode reads the body into dst, or answers 400.
+func decode(w http.ResponseWriter, r *http.Request, dst any) bool {
+	if err := readJSON(w, r, dst); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_request", "invalid JSON body: "+err.Error())
+		return false
+	}
+	return true
 }
 
 // readJSON reads exactly one JSON value, without unknown fields.

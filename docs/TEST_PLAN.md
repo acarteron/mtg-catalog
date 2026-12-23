@@ -96,7 +96,7 @@ But: valider la logique pure, rapidement, sans I/O externe.
 - Chargement des valeurs par defaut.
 - Parsing des durees (`JWT_EXPIRY` en duree Go ou en secondes).
 - Valeurs invalides: fallback sur defaut (comportement documente), sauf secrets.
-- `JWT_SECRET` absent ou egal a un exemple connu (`dev-change-me`, `change-me`): refus de demarrer.
+- `JWT_SECRET` absent ou de moins de 32 caracteres: refus de demarrer. `CORS_ORIGINS` avec `*`: refus de demarrer.
 
 ### 5.2 Serveur: normalisation metier
 - `set` normalise en minuscule.
@@ -129,6 +129,7 @@ Import bulk (fixture reduite):
 - Generation JWT: claims attendus (`user_id`, expiration).
 - Validation JWT: token valide accepte, token expire refuse, signature invalide refusee.
 - Email normalise (trim/lowercase) pour eviter les doublons logiques.
+- Connexion: meme erreur pour un compte inconnu et un mauvais mot de passe.
 - Inscription: refusee si le code d'invitation est faux ou non configure.
 
 ### 5.5 Serveur: collection
@@ -216,7 +217,7 @@ Scryfall simule par `httptest.Server` (pas d'appel reseau reel).
 - Route protegee sans token: 401.
 - Route protegee avec token invalide/expire: 401.
 - Route protegee avec token valide: 200.
-- Rate limit sur `register`/`login`: 429 au-dela du seuil.
+- Rate limit sur `register`/`login`: 429 au-dela du seuil, non contournable avec un faux `X-Forwarded-For`.
 - CORS: origine non configuree refusee.
 - Isolation utilisateur: un user ne lit/modifie pas l'inventaire d'un autre.
 

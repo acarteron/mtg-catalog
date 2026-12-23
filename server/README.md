@@ -4,7 +4,7 @@ Backend API, and later the realtime server, for the MTG app.
 
 ## Status
 
-Phase 2 done: configuration, Mongo connection, indexes at startup, `/healthz`, normalization rules. Phase 3 in progress: weekly card import from Scryfall. Routes: `cards/resolve` and `cards/search`, public for now. The HTTP contract is `openapi.yaml`: change it first, the tests check every response against it.
+Phase 2 done: configuration, Mongo connection, indexes at startup, `/healthz`, normalization rules. Phase 3 in progress: weekly card import from Scryfall. Routes: accounts, `cards/resolve` and `cards/search` (these need a token). The HTTP contract is `openapi.yaml`: change it first, the tests check every response against it.
 
 ## Commands
 
@@ -16,7 +16,9 @@ Phase 2 done: configuration, Mongo connection, indexes at startup, `/healthz`, n
 
 | Variable | Default |
 |---|---|
-| `JWT_SECRET` | none, required |
+| `JWT_SECRET` | none, required, 32 characters or more |
+| `REGISTRATION_INVITE_CODE` | none; registration is closed without it |
+| `CORS_ORIGINS` | none; comma-separated web origins |
 | `API_ADDR` | `:8080` |
 | `MONGO_URI` | `mongodb://localhost:27017` |
 | `MONGO_DB` | `mtg` |

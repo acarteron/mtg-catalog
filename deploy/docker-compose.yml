@@ -23,6 +23,8 @@ services:
       MONGO_URI: ${MONGO_URI:-mongodb://mongo:27017}
       MONGO_DB: ${MONGO_DB:-mtg}
       JWT_SECRET: ${JWT_SECRET:?set it in deploy/.env, see .env.example}
+      REGISTRATION_INVITE_CODE: ${REGISTRATION_INVITE_CODE:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
       CARDS_SYNC_DAYS: ${CARDS_SYNC_DAYS:-7}
       SCRYFALL_USER_AGENT: "${SCRYFALL_USER_AGENT:-}"
     depends_on:

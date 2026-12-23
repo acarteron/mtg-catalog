@@ -15,6 +15,12 @@ The API refuses to start without a real `JWT_SECRET`. It listens on `127.0.0.1:8
 
 `GET /healthz` returns 200 when Mongo answers, 503 otherwise.
 
+## Accounts
+
+Set `REGISTRATION_INVITE_CODE` in `.env` and run `docker compose up -d` to open registration, then give the code to the people you invite. Empty it to close registration again: existing accounts keep working.
+
+After 20 attempts to register or log in, an address waits up to 15 minutes. Restarting the API clears the count.
+
 ## Card import
 
 The API imports every Scryfall card (all languages, about 220 MB to download) at the first start, then once a week (`CARDS_SYNC_DAYS`) if the file changed. After a failure it tries again an hour later. Scryfall is free and needs no account. Follow it with:

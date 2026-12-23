@@ -32,8 +32,13 @@ func (f *fakeCatalog) Search(_ context.Context, _ string, limit int) ([]cards.Na
 	return f.names, f.err
 }
 
-// call checks the response against openapi.yaml, and the request too when it is meant to be valid.
 func call(t *testing.T, cat api.Catalog, method, target, body string, validRequest bool) (int, string) {
+	t.Helper()
+	return callWith(t, api.Deps{Catalog: cat, Auth: fakeAuth{}}, method, target, body, validRequest)
+}
+
+// callWith checks the response against openapi.yaml, and the request too when it is meant to be valid.
+func callWith(t *testing.T, d api.Deps, method, target, body string, validRequest bool) (int, string) {
 	t.Helper()
 	doc, err := openapi3.NewLoader().LoadFromFile("../../openapi.yaml")
 	if err != nil {
@@ -47,6 +52,7 @@ func call(t *testing.T, cat api.Catalog, method, target, body string, validReque
 		t.Fatal(err)
 	}
 	req := httptest.NewRequest(method, target, strings.NewReader(body))
+	req.Header.Set("Authorization", "Bearer good")
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -54,14 +60,16 @@ func call(t *testing.T, cat api.Catalog, method, target, body string, validReque
 	if err != nil {
 		t.Fatalf("%s %s is not in the contract: %v", method, target, err)
 	}
-	in := &openapi3filter.RequestValidationInput{Request: req, PathParams: params, Route: route}
+	in := &openapi3filter.RequestValidationInput{Request: req, PathParams: params, Route: route,
+		Options: &openapi3filter.Options{AuthenticationFunc: openapi3filter.NoopAuthenticationFunc}}
 	if err := openapi3filter.ValidateRequest(context.Background(), in); (err == nil) != validRequest {
 		t.Fatalf("request valid in the contract: %v, want %v (%v)", err == nil, validRequest, err)
 	}
 	req.Body = io.NopCloser(strings.NewReader(body))
 
 	rec := httptest.NewRecorder()
-	api.NewHandler(func(context.Context) error { return nil }, cat).ServeHTTP(rec, req)
+	d.Ping = func(context.Context) error { return nil }
+	api.NewHandler(d).ServeHTTP(rec, req)
 	err = openapi3filter.ValidateResponse(context.Background(), &openapi3filter.ResponseValidationInput{
 		RequestValidationInput: in, Status: rec.Code, Header: rec.Header(),
 		Body:    io.NopCloser(bytes.NewReader(rec.Body.Bytes())),
