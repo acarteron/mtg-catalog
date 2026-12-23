@@ -106,9 +106,14 @@ type Syncer struct {
 	Bulk  Bulk
 	Store Store
 	Now   func() time.Time
+	// Every is the time between two checks with Scryfall.
+	Every time.Duration
+	// Force checks now, whatever the date of the last check.
+	Force bool
 }
 
-// Run checks now, then every hour, until ctx ends. Sync decides whether there is work.
+// Run looks now, then every hour, whether a sync is due. Scryfall is only called when it is: the
+// hour is what a restart or a failure waits at most.
 func (s Syncer) Run(ctx context.Context) {
 	tick := time.NewTicker(time.Hour)
 	defer tick.Stop()
@@ -124,7 +129,7 @@ func (s Syncer) Run(ctx context.Context) {
 	}
 }
 
-// Sync imports the cards if the last check is a day old and the file has changed since.
+// Sync imports the cards if a check is due and the file has changed since the last one.
 func (s Syncer) Sync(ctx context.Context) error {
 	state, err := s.Store.ImportState(ctx)
 	if err != nil {
@@ -132,7 +137,7 @@ func (s Syncer) Sync(ctx context.Context) error {
 	}
 	now := s.Now()
 	current := state.Version == StateVersion
-	if current && now.Sub(state.CheckedAt) < 24*time.Hour {
+	if !s.Force && current && now.Sub(state.CheckedAt) < s.Every {
 		return nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, time.Hour)
@@ -150,6 +155,8 @@ func (s Syncer) Sync(ctx context.Context) error {
 		}
 		log.Printf("cards sync: %d cards, %d refused, in %s", r.Imported, r.Invalid, time.Since(start).Round(time.Second))
 		state = ImportState{Version: StateVersion, SourceUpdatedAt: bulk.UpdatedAt, Imported: r.Imported, Invalid: r.Invalid}
+	} else {
+		log.Print("cards sync: already up to date")
 	}
 	state.CheckedAt = now
 	if err := s.Store.SaveImportState(ctx, state); err != nil {

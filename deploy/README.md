@@ -17,10 +17,16 @@ The API refuses to start without a real `JWT_SECRET`. It listens on `127.0.0.1:8
 
 ## Card import
 
-The API imports every Scryfall card (all languages, about 220 MB to download) at startup, then at most once a day when the file changed. Scryfall is free and needs no account. Follow it with:
+The API imports every Scryfall card (all languages, about 220 MB to download) at the first start, then once a week (`CARDS_SYNC_DAYS`) if the file changed. After a failure it tries again an hour later. Scryfall is free and needs no account. Follow it with:
 
 ```sh
 docker compose logs -f api
+```
+
+To import now, for instance when a set comes out:
+
+```sh
+docker compose exec api /api sync
 ```
 
 ## Tests

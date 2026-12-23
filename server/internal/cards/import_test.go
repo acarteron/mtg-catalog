@@ -147,11 +147,11 @@ func (f *fakeBulk) Download(_ context.Context, _ string, w io.Writer) error {
 	return err
 }
 
-func TestSync_OncePerDayAndOnlyWhenTheFileChanged(t *testing.T) {
+func TestSync_OncePerIntervalAndOnlyWhenTheFileChanged(t *testing.T) {
 	now := source
 	bulk := &fakeBulk{updated: source, data: pack(line(1, "1.00"))}
 	m := newMemory()
-	s := cards.Syncer{Bulk: bulk, Store: m, Now: func() time.Time { return now }}
+	s := cards.Syncer{Bulk: bulk, Store: m, Now: func() time.Time { return now }, Every: 7 * 24 * time.Hour}
 	sync := func(wantDescribed, wantDownloads int) {
 		t.Helper()
 		if err := s.Sync(context.Background()); err != nil {
@@ -162,11 +162,11 @@ func TestSync_OncePerDayAndOnlyWhenTheFileChanged(t *testing.T) {
 		}
 	}
 	sync(1, 1)
-	now = now.Add(time.Hour)
+	now = now.Add(6 * 24 * time.Hour)
 	sync(1, 1) // not due
-	now = now.Add(24 * time.Hour)
+	now = now.Add(2 * 24 * time.Hour)
 	sync(2, 1) // due, same file
-	now = now.Add(25 * time.Hour)
+	now = now.Add(8 * 24 * time.Hour)
 	bulk.updated = now
 	sync(3, 2) // due, new file
 	if len(m.names) != 1 || m.names[0].Name != "N" {
@@ -174,6 +174,11 @@ func TestSync_OncePerDayAndOnlyWhenTheFileChanged(t *testing.T) {
 	}
 	m.state.Version--
 	sync(4, 3) // stored by an older version of the server: at once, even for the same file
+	bulk.updated = now.Add(time.Minute)
+	sync(4, 3) // not due
+	s.Force = true
+	sync(5, 4) // asked for: does not wait
+	sync(6, 4) // asked for, but the file is the same
 }
 
 func TestSync_Failure_IsRetriedNextTime(t *testing.T) {

@@ -27,7 +27,7 @@ Construire une application auto-hebergee pour:
   - WebSocket binaire + Protobuf pour le temps reel (jeu).
 - **DB**: MongoDB (volume Docker persistant).
 - **Infra**: Caddy (TLS/HTTPS) en reverse proxy.
-- **Donnees cartes**: Scryfall (lookup, visuels officiels, prix), import bulk quotidien `all_cards` dans Mongo (source principale: resolve, recherche, prix).
+- **Donnees cartes**: Scryfall (lookup, visuels officiels, prix), import bulk hebdomadaire `all_cards` dans Mongo (source principale: resolve, recherche, prix).
 - **Client jeu (test)**: Unity, sur le meme protocole WebSocket binaire + Protobuf. gRPC bidi possible seulement si cible 100% native (pas web).
 
 ## Structure du repo
@@ -156,7 +156,7 @@ Index:
 - Phase 0 (Cadrage): fait. Mono-repo cree (`app/`, `server/`, `proto/`, `deploy/`), conventions figees dans le plan, `docs/TEST_PLAN.md` redige, skill `test-first` ajoute.
 - Phase 1 (Infra Docker): fait (smoke test). `deploy/docker-compose.yml`, `deploy/Caddyfile`, `deploy/.env.example`, `deploy/smoke.sh` et `server/Dockerfile` en place. Smoke test OK (`docker compose up -d --build` + `GET /healthz` => `{"ok":true}`).
 - Phase 2 (DB/index): fait. Connexion Mongo et index au demarrage, `/healthz` lie a Mongo (503 si Mongo est arrete), secret JWT obligatoire, API liee a `127.0.0.1`, sauvegarde quotidienne et restauration testees (`deploy/test.sh`, `deploy/smoke.sh`). Validation de schema Mongo non retenue: les donnees sont validees par l'API.
-- Phase 3 (API catalogue/collection): en cours. Import bulk Scryfall fait et teste en conditions reelles (2026-12-23: 552 385 cartes, aucun refus, 2 min 12 s), lance par l'API: verification au demarrage puis chaque heure, import au plus une fois par jour et seulement si le fichier a change. Mesure: seules 1119 cartes francaises sur 60 634 ont un prix EUR, contre 99 386 sur 117 653 en anglais; le repli sur l'impression `en` est indispensable. Contrat `server/openapi.yaml` et routes `cards/resolve` et `cards/search` faits et testes sur le catalogue reel. Reste: comptes, collection, liste des editions d'une carte.
+- Phase 3 (API catalogue/collection): en cours. Import bulk Scryfall fait et teste en conditions reelles (2026-12-23: 552 385 cartes, aucun refus, 2 min 12 s), lance par l'API: import hebdomadaire (`CARDS_SYNC_DAYS`), seulement si le fichier a change; `api sync` force un import; nouvel essai une heure apres un echec. Mesure: seules 1119 cartes francaises sur 60 634 ont un prix EUR, contre 99 386 sur 117 653 en anglais; le repli sur l'impression `en` est indispensable. Contrat `server/openapi.yaml` et routes `cards/resolve` et `cards/search` faits et testes sur le catalogue reel. Reste: comptes, collection, liste des editions d'une carte.
 - Phase 4 a 8: a faire. Prealables manuels: `docs/A_FAIRE.md`.
 - Phase 9 (moteur de regles): jalon M0 fait en avance (parseur de texte Oracle et mesure de couverture dans `rules/`). 35,3 % des cartes comprises en entier, 58,4 % en Pauper.
 
@@ -214,7 +214,7 @@ Index:
 - Import bulk Scryfall (a faire en premier):
   - `all_cards` (toutes les langues; `default_cards` est surtout en anglais), lu en streaming (fichier JSONL compresse, champ `jsonl_download_uri`), ecrit par lots;
   - upsert par `scryfall_id`, relancable sans doublon; un import interrompu laisse le cache utilisable;
-  - execution quotidienne, sert au resolve, a la recherche et aux prix.
+  - execution hebdomadaire (les prix fixent le rythme), sert au resolve, a la recherche et aux prix.
 - Cartes:
   - `POST /api/cards/resolve` (input: `set`, `collector_number`, `lang?`); sans numero, passer par la recherche
   - `GET /api/cards/search` (nom, sur les donnees locales; utilise par l'ajout manuel et le deck builder)
@@ -227,7 +227,7 @@ Index:
 - Logique `resolve`:
   - lookup Mongo (alimente par le bulk);
   - version `en` si la langue n'existe pas, sinon une autre langue (signale dans la reponse);
-  - pas d'appel unitaire a Scryfall: le catalogue complet a au plus un jour de retard, et une route ouverte ne doit pas declencher de requetes sortantes. A revoir si des cartes manquent en pratique;
+  - pas d'appel unitaire a Scryfall: le catalogue complet a au plus une semaine de retard, et une route ouverte ne doit pas declencher de requetes sortantes. A revoir si des cartes manquent en pratique;
   - validation/normalisation;
   - reponse avec visuel officiel + prix.
 - Fiabilite/perf:

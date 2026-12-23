@@ -24,7 +24,14 @@ import (
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	if err := run(ctx); err != nil {
+	start := run
+	if len(os.Args) > 1 {
+		if len(os.Args) > 2 || os.Args[1] != "sync" {
+			log.Fatal("usage: api [sync]")
+		}
+		start = syncNow
+	}
+	if err := start(ctx); err != nil {
 		log.Fatal(err)
 	}
 }
@@ -39,6 +46,31 @@ func run(ctx context.Context) error {
 		return err
 	}
 	return serve(ctx, cfg, ln)
+}
+
+// syncNow imports the cards without waiting for the next sync, then exits.
+func syncNow(ctx context.Context) error {
+	cfg, err := config.Load(os.Getenv)
+	if err != nil {
+		return err
+	}
+	client, err := db.Connect(ctx, cfg.MongoURI)
+	if err != nil {
+		return fmt.Errorf("mongo connect: %w", err)
+	}
+	defer func() { _ = client.Disconnect(context.Background()) }()
+	s := newSyncer(cfg, cards.NewStore(client.Database(cfg.MongoDB)))
+	s.Force = true
+	return s.Sync(ctx)
+}
+
+func newSyncer(cfg config.Config, store cards.Store) cards.Syncer {
+	return cards.Syncer{
+		Bulk:  scryfall.New(scryfall.BaseURL, cfg.ScryfallAgent),
+		Store: store,
+		Now:   time.Now,
+		Every: time.Duration(cfg.CardsSyncDays) * 24 * time.Hour,
+	}
 }
 
 // serve prepares the database, then answers on ln until ctx ends. It closes ln.
@@ -62,11 +94,7 @@ func serve(ctx context.Context, cfg config.Config, ln net.Listener) error {
 	if cfg.ScryfallAgent == "" {
 		log.Print("cards sync is off: no Scryfall agent")
 	} else {
-		syncer := cards.Syncer{
-			Bulk:  scryfall.New(scryfall.BaseURL, cfg.ScryfallAgent),
-			Store: store,
-			Now:   time.Now,
-		}
+		syncer := newSyncer(cfg, store)
 		syncCtx, stopSync := context.WithCancel(ctx)
 		var running sync.WaitGroup
 		running.Go(func() { syncer.Run(syncCtx) })

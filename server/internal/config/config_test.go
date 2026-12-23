@@ -23,6 +23,7 @@ func TestLoad_Defaults(t *testing.T) {
 		MongoDB:       "mtg",
 		JWTSecret:     secret,
 		ScryfallAgent: config.DefaultScryfallAgent,
+		CardsSyncDays: 7,
 	}
 	if c != want {
 		t.Fatalf("got %+v want %+v", c, want)
@@ -36,7 +37,7 @@ func TestLoad_ReadsEnvironment(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	want := config.Config{Addr: ":9", MongoURI: "mongodb://m", MongoDB: "d", JWTSecret: secret, ScryfallAgent: config.DefaultScryfallAgent}
+	want := config.Config{Addr: ":9", MongoURI: "mongodb://m", MongoDB: "d", JWTSecret: secret, ScryfallAgent: config.DefaultScryfallAgent, CardsSyncDays: 7}
 	if c != want {
 		t.Fatalf("got %+v want %+v", c, want)
 	}
@@ -60,6 +61,15 @@ func TestLoad_ScryfallAgent_NamesTheAppByDefault(t *testing.T) {
 		c, err := load(map[string]string{"JWT_SECRET": secret, "SCRYFALL_USER_AGENT": v})
 		if err != nil || c.ScryfallAgent != want {
 			t.Errorf("%q: got %q, %v", v, c.ScryfallAgent, err)
+		}
+	}
+}
+
+func TestLoad_CardsSyncDays_InvalidValuesFallBack(t *testing.T) {
+	for v, want := range map[string]int{"1": 1, "30": 30, "0": 7, "-1": 7, "x": 7, "": 7} {
+		c, err := load(map[string]string{"JWT_SECRET": secret, "CARDS_SYNC_DAYS": v})
+		if err != nil || c.CardsSyncDays != want {
+			t.Errorf("%q: got %d, %v", v, c.CardsSyncDays, err)
 		}
 	}
 }

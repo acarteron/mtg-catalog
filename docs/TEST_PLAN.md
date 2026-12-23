@@ -207,7 +207,7 @@ Scryfall simule par `httptest.Server` (pas d'appel reseau reel).
 
 - Headers `User-Agent` et `Accept` presents sur les requetes sortantes.
 - Reponse 4xx/5xx, JSON invalide ou telechargement incomplet: erreur propre, nouvel essai une heure plus tard.
-- Au plus un import par jour, seulement si le fichier a change, ou si la forme stockee a change.
+- Au plus un import par intervalle (7 jours par defaut) sauf demande explicite, seulement si le fichier a change, ou si la forme stockee a change.
 - Import en echec: cartes et noms de recherche existants conserves.
 - Controle sur un vrai fichier avec `BULK_FILE` (hors CI).
 
