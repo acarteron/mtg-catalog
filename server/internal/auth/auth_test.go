@@ -34,6 +34,15 @@ func (m memory) UserByEmail(_ context.Context, email string) (auth.User, error) 
 	}
 	return u, nil
 }
+func (m memory) SetPassword(_ context.Context, email, hash string) error {
+	u, ok := m[email]
+	if !ok {
+		return auth.ErrUserNotFound
+	}
+	u.PasswordHash = hash
+	m[email] = u
+	return nil
+}
 
 var start = time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
 
@@ -156,6 +165,81 @@ func TestPassword_HashesDifferAndVerify(t *testing.T) {
 	for _, bad := range []string{"", "plain", "$argon2id$v=19$m=1,t=0,p=0$AA$AA", "$argon2id$v=19$m=19456,t=2,p=1$AA$"} {
 		if auth.CheckPassword(bad, password) {
 			t.Errorf("accepted hash %q", bad)
+		}
+	}
+}
+
+func TestCreate_WorksWhileRegistrationIsClosed(t *testing.T) {
+	m := memory{"taken@example.com": {}}
+	s := auth.New(m, auth.Options{Secret: secret, TokenLife: time.Hour, Now: func() time.Time { return start }})
+	ctx := context.Background()
+	u, err := s.Create(ctx, " Ana@Example.com ", password)
+	if err != nil || u.Email != "ana@example.com" || u.ID == "" || !m["ana@example.com"].CreatedAt.Equal(start) {
+		t.Fatalf("got %+v, %v", u, err)
+	}
+	if _, err := s.Login(ctx, "ana@example.com", password); err != nil {
+		t.Errorf("login: %v", err)
+	}
+	for _, tc := range []struct {
+		email, password string
+		want            error
+	}{
+		{"taken@example.com", password, auth.ErrEmailTaken},
+		{"not an email", password, auth.ErrInvalid},
+		{"b@example.com", "too short", auth.ErrInvalid},
+	} {
+		if _, err := s.Create(ctx, tc.email, tc.password); !errors.Is(err, tc.want) {
+			t.Errorf("%s: got %v, want %v", tc.email, err, tc.want)
+		}
+	}
+}
+
+func TestSetPassword(t *testing.T) {
+	now, m := start, memory{}
+	s := service(m, &now)
+	ctx := context.Background()
+	if _, err := s.Create(ctx, "ana@example.com", password); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetPassword(ctx, "ana@example.com", "too short"); !errors.Is(err, auth.ErrInvalid) {
+		t.Errorf("short: got %v", err)
+	}
+	if err := s.SetPassword(ctx, "nobody@example.com", password); !errors.Is(err, auth.ErrUserNotFound) {
+		t.Errorf("unknown: got %v", err)
+	}
+	if err := s.SetPassword(ctx, " ANA@example.com", "another password"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Login(ctx, "ana@example.com", password); !errors.Is(err, auth.ErrCredentials) {
+		t.Errorf("old password: got %v", err)
+	}
+	if _, err := s.Login(ctx, "ana@example.com", "another password"); err != nil {
+		t.Errorf("new password: %v", err)
+	}
+}
+
+func TestPassword_LengthLimits(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		password string
+		ok       bool
+	}{
+		{strings.Repeat("a", 9), false},
+		{strings.Repeat("a", 10), true},
+		{strings.Repeat("a", 200), true},
+		{strings.Repeat("a", 201), false},
+		// Characters count, not bytes.
+		{strings.Repeat("é", 9), false},
+		{strings.Repeat("é", 200), true},
+	} {
+		now, m := start, memory{"old@example.com": {}}
+		s := service(m, &now)
+		_, created := s.Create(ctx, "new@example.com", tc.password)
+		changed := s.SetPassword(ctx, "old@example.com", tc.password)
+		for action, err := range map[string]error{"create": created, "change": changed} {
+			if (err == nil) != tc.ok || (err != nil && !errors.Is(err, auth.ErrInvalid)) {
+				t.Errorf("%s with %d of %.2s: got %v, want accepted %v", action, len([]rune(tc.password)), tc.password, err, tc.ok)
+			}
 		}
 	}
 }

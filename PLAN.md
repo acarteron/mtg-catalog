@@ -209,6 +209,7 @@ Index:
 - Auth:
   - `POST /api/auth/register`
   - `POST /api/auth/login` (JWT, 30 jours; pas de revocation individuelle: changer `JWT_SECRET` deconnecte tout le monde)
+  - commandes du serveur `api user add EMAIL` et `api user password EMAIL` (sans code d'invitation; pas de role admin)
   - mots de passe de 10 a 200 caracteres, haches avec Argon2id
   - multi-utilisateur; inscription sur invitation (`REGISTRATION_INVITE_CODE`, inscription fermee si absent)
   - rate limit sur `register`/`login`: 20 tentatives par adresse et par quart d'heure, en memoire; CORS strict (`CORS_ORIGINS`)

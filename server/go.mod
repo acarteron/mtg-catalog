@@ -7,6 +7,7 @@ require (
 	github.com/golang-jwt/jwt/v5 v5.4.0
 	go.mongodb.org/mongo-driver/v2 v2.11.0
 	golang.org/x/crypto v0.62.0
+	golang.org/x/term v0.49.0
 	golang.org/x/text v0.45.0
 )
 

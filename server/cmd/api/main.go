@@ -29,16 +29,25 @@ const tokenLife = 30 * 24 * time.Hour
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	start := run
-	if len(os.Args) > 1 {
-		if len(os.Args) > 2 || os.Args[1] != "sync" {
-			log.Fatal("usage: api [sync]")
-		}
-		start = syncNow
+	start, err := command(os.Args[1:])
+	if err != nil {
+		log.Fatal(err)
 	}
 	if err := start(ctx); err != nil {
 		log.Fatal(err)
 	}
+}
+
+func command(args []string) (func(context.Context) error, error) {
+	switch {
+	case len(args) == 0:
+		return run, nil
+	case len(args) == 1 && args[0] == "sync":
+		return syncNow, nil
+	case len(args) == 3 && args[0] == "user" && (args[1] == "add" || args[1] == "password"):
+		return user(args[1], args[2]), nil
+	}
+	return nil, errors.New("usage: api [sync | user add EMAIL | user password EMAIL]")
 }
 
 func run(ctx context.Context) error {

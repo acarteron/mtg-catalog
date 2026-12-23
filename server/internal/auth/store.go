@@ -46,3 +46,15 @@ func (s *MongoStore) UserByEmail(ctx context.Context, email string) (User, error
 	}
 	return User{ID: d.ID.Hex(), Email: d.Email, PasswordHash: d.PasswordHash, CreatedAt: d.CreatedAt}, nil
 }
+
+func (s *MongoStore) SetPassword(ctx context.Context, email, hash string) error {
+	r, err := s.users.UpdateOne(ctx, bson.D{{Key: "email", Value: email}},
+		bson.D{{Key: "$set", Value: bson.D{{Key: "password_hash", Value: hash}}}})
+	if err != nil {
+		return err
+	}
+	if r.MatchedCount == 0 {
+		return ErrUserNotFound
+	}
+	return nil
+}

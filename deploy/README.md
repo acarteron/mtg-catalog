@@ -17,7 +17,14 @@ The API refuses to start without a real `JWT_SECRET`. It listens on `127.0.0.1:8
 
 ## Accounts
 
-Set `REGISTRATION_INVITE_CODE` in `.env` and run `docker compose up -d` to open registration, then give the code to the people you invite. Empty it to close registration again: existing accounts keep working.
+```sh
+docker compose exec api /api user add you@example.com
+docker compose exec api /api user password you@example.com
+```
+
+The first creates an account, even while registration is closed; the second changes a forgotten password. Both ask for the password. From a script, give it on the input: `docker compose exec -T api /api user add you@example.com < file`.
+
+To let people register by themselves, set `REGISTRATION_INVITE_CODE` in `.env` and run `docker compose up -d`, then give the code to the people you invite. Empty it to close registration again: existing accounts keep working. In French: `../docs/COMPTES.md`.
 
 After 20 attempts to register or log in, an address waits up to 15 minutes. Restarting the API clears the count.
 

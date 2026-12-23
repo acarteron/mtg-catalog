@@ -39,6 +39,8 @@ type Store interface {
 	CreateUser(context.Context, User) (User, error)
 	// UserByEmail returns ErrUserNotFound when there is none.
 	UserByEmail(context.Context, string) (User, error)
+	// SetPassword returns ErrUserNotFound when there is no such user.
+	SetPassword(ctx context.Context, email, hash string) error
 }
 
 type Options struct {
@@ -76,20 +78,40 @@ func (s *Service) Register(ctx context.Context, email, password, invite string) 
 	if subtle.ConstantTimeCompare(got[:], want[:]) != 1 {
 		return Session{}, ErrInvite
 	}
-	email = normalizeEmail(email)
-	if a, err := mail.ParseAddress(email); err != nil || a.Address != email || len(email) > 254 {
-		return Session{}, fmt.Errorf("%w: email", ErrInvalid)
-	}
-	if n := utf8.RuneCountInString(password); n < minPassword || n > maxPassword {
-		return Session{}, fmt.Errorf("%w: the password must have %d to %d characters", ErrInvalid, minPassword, maxPassword)
-	}
-	u, err := s.store.CreateUser(ctx, User{
-		Email: email, PasswordHash: HashPassword(password), CreatedAt: s.opt.Now().UTC(),
-	})
+	u, err := s.Create(ctx, email, password)
 	if err != nil {
 		return Session{}, err
 	}
 	return s.open(u)
+}
+
+// Create makes an account without invite code, for the administrator of the server.
+func (s *Service) Create(ctx context.Context, email, password string) (User, error) {
+	email = normalizeEmail(email)
+	if a, err := mail.ParseAddress(email); err != nil || a.Address != email || len(email) > 254 {
+		return User{}, fmt.Errorf("%w: email", ErrInvalid)
+	}
+	if err := checkLength(password); err != nil {
+		return User{}, err
+	}
+	return s.store.CreateUser(ctx, User{
+		Email: email, PasswordHash: HashPassword(password), CreatedAt: s.opt.Now().UTC(),
+	})
+}
+
+// SetPassword replaces a password. Tokens already given stay valid until they expire.
+func (s *Service) SetPassword(ctx context.Context, email, password string) error {
+	if err := checkLength(password); err != nil {
+		return err
+	}
+	return s.store.SetPassword(ctx, normalizeEmail(email), HashPassword(password))
+}
+
+func checkLength(password string) error {
+	if n := utf8.RuneCountInString(password); n < minPassword || n > maxPassword {
+		return fmt.Errorf("%w: the password must have %d to %d characters", ErrInvalid, minPassword, maxPassword)
+	}
+	return nil
 }
 
 func (s *Service) Login(ctx context.Context, email, password string) (Session, error) {

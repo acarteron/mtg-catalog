@@ -45,4 +45,13 @@ func TestStore_CreateFindAndRefuseDuplicates(t *testing.T) {
 	if _, err := s.UserByEmail(ctx, "b@example.com"); !errors.Is(err, auth.ErrUserNotFound) {
 		t.Errorf("unknown: got %v", err)
 	}
+	if err := s.SetPassword(ctx, "a@example.com", "h2"); err != nil {
+		t.Fatal(err)
+	}
+	if u, err := s.UserByEmail(ctx, "a@example.com"); err != nil || u.PasswordHash != "h2" || u.ID != made.ID {
+		t.Errorf("after the change: got %+v, %v", u, err)
+	}
+	if err := s.SetPassword(ctx, "b@example.com", "h2"); !errors.Is(err, auth.ErrUserNotFound) {
+		t.Errorf("password of an unknown user: got %v", err)
+	}
 }
