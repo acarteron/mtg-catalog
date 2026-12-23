@@ -155,14 +155,28 @@ Index:
 - `state` (complet, cote serveur uniquement)
 - `ts`
 
-## Etat d'avancement (2026-12-22)
+## Etat d'avancement (2026-12-23)
+
+| Phase | Etat | Reste a faire |
+|---|---|---|
+| 0 a 3 - Cadrage, infra, base, API | Fait | |
+| 4 - Application collection | Presque fini | Essai sur un vrai telephone et sur l'iPad (Safari); accessibilite, avant la fin de la phase 6 |
+| **5 - Scan** | **Prochaine** | Route de reconnaissance (serveur), ecran d'essai, mesure sur une trentaine de cartes, puis ecran definitif |
+| 6 - Decks | A faire | Tout |
+| 7 - Jeu (moteur Rust, Unity) | A faire | Tout; decisions prises (PC puis tablettes, decks et scan dans le jeu) |
+| 7b - Mode Horde (optionnel) | A faire | Tout |
+| 8 - Durcissement | Commence | Sauvegarde quotidienne et restauration en place; le reste a faire |
+| 9 - Moteur de regles (optionnel) | M0 fait en avance | M1 et la suite, apres la phase 7 |
+
+Ce tableau est mis a jour a la fin de chaque etape, dans le meme commit. Ce qui depend de l'utilisateur est dans `docs/A_FAIRE.md`.
+
+Details:
 
 - Phase 0 (Cadrage): fait. Mono-repo cree (`app/`, `server/`, `proto/`, `deploy/`), conventions figees dans le plan, `docs/TEST_PLAN.md` redige, skill `test-first` ajoute.
 - Phase 1 (Infra Docker): fait (smoke test). `deploy/docker-compose.yml`, `deploy/Caddyfile`, `deploy/.env.example`, `deploy/smoke.sh` et `server/Dockerfile` en place. Smoke test OK (`docker compose up -d --build` + `GET /healthz` => `{"ok":true}`).
 - Phase 2 (DB/index): fait. Connexion Mongo et index au demarrage, `/healthz` lie a Mongo (503 si Mongo est arrete), secret JWT obligatoire, API liee a `127.0.0.1`, sauvegarde quotidienne et restauration testees (`deploy/test.sh`, `deploy/smoke.sh`). Validation de schema Mongo non retenue: les donnees sont validees par l'API.
 - Phase 3 (API catalogue/collection): fait. Import bulk Scryfall fait et teste en conditions reelles (2026-12-23: 552 385 cartes, aucun refus, 2 min 12 s), lance par l'API: import hebdomadaire (`CARDS_SYNC_DAYS`), seulement si le fichier a change; `api sync` force un import; nouvel essai une heure apres un echec. Mesure: seules 1119 cartes francaises sur 60 634 ont un prix EUR, contre 99 386 sur 117 653 en anglais; le repli sur l'impression `en` est indispensable. Contrat `server/openapi.yaml` et routes `cards/resolve` et `cards/search` faits et testes sur le catalogue reel. Comptes faits et testes (inscription sur invitation, connexion, routes protegees, limite de tentatives, CORS). Collection et liste des editions faites et testees sur une copie du catalogue reel: 20 envois simultanes de la meme cle comptent une seule fois; pour 20 000 lignes, valeur en 2 s environ et page de 200 lignes en moins de 0,2 s. Prix d'achat et etiquettes remis a plus tard.
-- Phase 4 (application): version web faite et essayee dans un vrai navigateur (connexion, ajout par numero ou par nom, liste, filtre, valeur, modification, suppression, consultation serveur arrete, francais et anglais, changement de serveur). Servie par Caddy a la meme adresse que l'API. Version Android construite et essayee sur emulateur (connexion, ajout, liste, session gardee, consultation serveur arrete, mode sombre). Reste: essai sur un vrai telephone.
-- Phase 5 a 8: a faire. Prealables manuels: `docs/A_FAIRE.md`.
+- Phase 4 (application): version web faite et essayee dans un vrai navigateur (connexion, ajout par numero ou par nom, liste, filtre, valeur, modification, suppression, consultation serveur arrete, francais et anglais, changement de serveur). Servie par Caddy a la meme adresse que l'API. Version Android construite et essayee sur emulateur (connexion, ajout, liste, session gardee, consultation serveur arrete, mode sombre). Identifiant Android: `re.chasam.mtg`.
 - Phase 9 (moteur de regles): jalon M0 fait en avance (parseur de texte Oracle et mesure de couverture dans `rules/`). 35,3 % des cartes comprises en entier, 58,4 % en Pauper.
 
 ## Phases
