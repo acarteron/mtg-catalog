@@ -14,7 +14,8 @@ Construire une application auto-hebergee pour:
 - **Client leger**: l'OCR se fait sur le telephone; le serveur gere Scryfall, cache, prix, collection, decks et parties.
 - **Auto-heberge Docker**: deploiement reproductible via `docker compose`.
 - **Identification carte fiable**: priorite a `set + collector_number (+ lang)`; le nom sert de fallback. L'identifiant stable est `scryfall_id` (une impression dans une langue); `oracle_id` identifie la carte toutes editions confondues.
-- **Sandbox d'abord**: le mode jeu du MVP est une sandbox manuelle (les joueurs appliquent les regles). Un moteur de regles est un chantier separe et optionnel (phase 9, `docs/ENGINE.md`), dont rien d'autre ne depend.
+- **Sandbox d'abord**: le mode jeu du MVP est une sandbox manuelle (les joueurs appliquent les regles). L'application automatique des regles est optionnelle (phase 9, `docs/ENGINE.md`) et rien d'autre n'en depend.
+- **Un seul moteur de partie, en Rust**: la sandbox (phase 7) et les regles (phase 9) partagent l'etat, les zones, le melange, les evenements et la vue par joueur. Il recoit une action et rend des evenements; il ne connait ni reseau, ni base, ni horloge. Il peut donc tourner sur le serveur, chez un joueur hote ou sur l'appareil. Seule la version avec serveur est construite en phase 7.
 - **Repartition des moteurs**: le moteur de regles dit ce qui est possible, Thalweg dit ce qui est souhaitable et pourquoi (posture, conseils), Estran compose les vagues du mode Horde. Ni Thalweg ni Estran n'arbitrent les regles.
 - **Test-first a chaque etape**: avant tout code de comportement, ecrire/mettre a jour les tests (voir `docs/TEST_PLAN.md`), les lancer et constater l'echec attendu (RED), puis implementer le minimum pour passer au vert (GREEN), puis refactorer. Le scaffolding pur est cadre par un smoke test (build/healthcheck). Pas de reseau Scryfall reel en test auto, horloge/RNG injectables, Mongo de test jetable.
 
@@ -24,7 +25,8 @@ Construire une application auto-hebergee pour:
 - **Scan**: `expo-camera` + OCR local ML Kit (development build Expo, pas Expo Go).
 - **Back-end**: Go.
   - HTTP/JSON pour auth, collection, cartes, decks.
-  - WebSocket binaire + Protobuf pour le temps reel (jeu).
+  - WebSocket binaire + Protobuf pour le temps reel (jeu): salles, connexions, journal.
+- **Moteur de partie**: Rust (`rules/`), processus separe pilote par le serveur Go.
 - **DB**: MongoDB (volume Docker persistant).
 - **Infra**: Caddy (TLS/HTTPS) en reverse proxy.
 - **Donnees cartes**: Scryfall (lookup, visuels officiels, prix), import bulk hebdomadaire `all_cards` dans Mongo (source principale: resolve, recherche, prix).
@@ -38,7 +40,7 @@ Construire une application auto-hebergee pour:
   /server     # Go (API + WS jeu)
   /proto      # Contrats Protobuf (jeu / events)
   /game       # Client Unity (phase 7)
-  /rules      # Moteur de regles Rust (phase 9), workspace autonome
+  /rules      # Moteur de partie Rust: parseur, sandbox (phase 7), regles (phase 9)
   /deploy     # docker-compose, Caddyfile, env exemples
   PLAN.md
 ```
@@ -55,10 +57,11 @@ Construire une application auto-hebergee pour:
 - `_id`
 - `scryfall_id` (unique), `oracle_id`
 - `name`, `printed_name`
+- `printed_type_line`, `printed_text`: type et texte tels qu'imprimes (absents en anglais)
 - `set`, `collector_number`, `lang`
 - `finishes` / infos d'edition utiles
 - `image_uris` (absent a la racine pour les cartes double-face)
-- `card_faces`: `[{ name, printed_name, type_line, mana_cost, colors, oracle_text, power, toughness, loyalty, image_uris }]` (si plusieurs faces)
+- `card_faces`: `[{ name, printed_name, printed_type_line, printed_text, type_line, mana_cost, colors, oracle_text, power, toughness, loyalty, image_uris }]` (si plusieurs faces)
 - `cmc`, `mana_cost`, `type_line`, `colors`, `color_identity`, `legalities` (stats et validation des decks; un format absent de `legalities` veut dire non legal)
 - `oracle_text`, `keywords`, `power`, `toughness`, `loyalty` (jeu et moteur de regles)
 - `prices` (`eur`, `eur_foil`, `usd`, `usd_foil`, `usd_etched`), en centimes entiers; chaque prix peut etre `null`
@@ -124,6 +127,7 @@ Index:
 ### `games` (phase jeu)
 - `_id` (game_id)
 - `players`: `[{ user_id, seat, deck }]` (`deck`: copie figee au chargement)
+- `mode` (`sandbox`, `rules`), `rules_profile` (version des regles)
 - `status` (`waiting`, `active`, `finished`)
 - `created_at`, `updated_at`
 
@@ -157,7 +161,8 @@ Index:
 - Phase 1 (Infra Docker): fait (smoke test). `deploy/docker-compose.yml`, `deploy/Caddyfile`, `deploy/.env.example`, `deploy/smoke.sh` et `server/Dockerfile` en place. Smoke test OK (`docker compose up -d --build` + `GET /healthz` => `{"ok":true}`).
 - Phase 2 (DB/index): fait. Connexion Mongo et index au demarrage, `/healthz` lie a Mongo (503 si Mongo est arrete), secret JWT obligatoire, API liee a `127.0.0.1`, sauvegarde quotidienne et restauration testees (`deploy/test.sh`, `deploy/smoke.sh`). Validation de schema Mongo non retenue: les donnees sont validees par l'API.
 - Phase 3 (API catalogue/collection): fait. Import bulk Scryfall fait et teste en conditions reelles (2026-12-23: 552 385 cartes, aucun refus, 2 min 12 s), lance par l'API: import hebdomadaire (`CARDS_SYNC_DAYS`), seulement si le fichier a change; `api sync` force un import; nouvel essai une heure apres un echec. Mesure: seules 1119 cartes francaises sur 60 634 ont un prix EUR, contre 99 386 sur 117 653 en anglais; le repli sur l'impression `en` est indispensable. Contrat `server/openapi.yaml` et routes `cards/resolve` et `cards/search` faits et testes sur le catalogue reel. Comptes faits et testes (inscription sur invitation, connexion, routes protegees, limite de tentatives, CORS). Collection et liste des editions faites et testees sur une copie du catalogue reel: 20 envois simultanes de la meme cle comptent une seule fois; pour 20 000 lignes, valeur en 2 s environ et page de 200 lignes en moins de 0,2 s. Prix d'achat et etiquettes remis a plus tard.
-- Phase 4 a 8: a faire. Prealables manuels: `docs/A_FAIRE.md`.
+- Phase 4 (application): version web faite et essayee dans un vrai navigateur (connexion, ajout par numero ou par nom, liste, filtre, valeur, modification, suppression, consultation serveur arrete, francais et anglais, changement de serveur). Servie par Caddy a la meme adresse que l'API. Reste: essai sur telephone, une fois l'acces decide.
+- Phase 5 a 8: a faire. Prealables manuels: `docs/A_FAIRE.md`.
 - Phase 9 (moteur de regles): jalon M0 fait en avance (parseur de texte Oracle et mesure de couverture dans `rules/`). 35,3 % des cartes comprises en entier, 58,4 % en Pauper.
 
 ## Phases
@@ -249,14 +254,19 @@ Index:
 ### Phase 4 - Front Expo collection (sans scan)
 **But**: valider le flux metier avant OCR.
 
-**Prerequis**: hebergement et domaine decides, avec un certificat reconnu par les telephones (le certificat local de Caddy pour `localhost` ne l'est pas par defaut).
+**Prerequis, pour le mobile seulement**: hebergement et domaine decides, avec un certificat reconnu par les telephones (le certificat local de Caddy pour `localhost` ne l'est pas par defaut).
 
-- Ecrans: Login, Collection, Detail carte, Ajout manuel.
+- Ecrans: Adresse du serveur, Login, Collection, Detail carte, Ajout manuel, Parametres.
+- Adresse du serveur: demandee au premier lancement (pre-remplie sur le web), verifiee avant d'etre gardee, modifiable dans les parametres. En changer ferme la session: le jeton d'un serveur n'est jamais envoye a un autre.
+- Langue de l'application: celle de l'appareil (francais, sinon anglais), modifiable dans les parametres. Une carte s'affiche dans la langue ou elle a ete ajoutee, texte compris. La recherche part de la langue de l'appareil.
+- Tests en deploiement local d'abord (voir `deploy/README.md`).
 - Flux manuel: saisie `set + numero` -> resolve -> confirmation -> ajout (quantite/etat/langue/finish).
-- TanStack Query (cache/retry/invalidation), Zustand (etat UI local).
-- Gestion reseau fragile: mutations en file d'attente/retry, avec une `Idempotency-Key` creee a la saisie et conservee entre les essais.
+- TanStack Query (cache/retry/invalidation). Zustand non retenu: l'etat local de React suffit.
+- Gestion reseau fragile: nouveaux essais automatiques puis a la demande, avec une `Idempotency-Key` conservee tant que l'ajout ne change pas. Pas de file d'attente hors connexion: l'echec est affiche.
 - Affichage des prix estimes et du nombre de cartes sans prix.
 - Version web Expo pour gestion confortable sur PC.
+- Consultation hors connexion: la derniere collection chargee reste lisible (copie locale en lecture seule, effacee a la deconnexion, date de mise a jour affichee). Les modifications demandent le serveur.
+- Ordre: version web d'abord, sur la machine de developpement; mobile une fois l'acces des telephones decide.
 
 **Tests first (avant implementation)**:
 - Ecrire tests unitaires front: parsing/normalisation saisie, mapping etat/finish/langue, calcul valeur affichee.
@@ -306,12 +316,15 @@ Index:
 - Protocole temps reel: **WebSocket binaire + Protobuf**.
   - Messages types: `Command`, `Event`, `Snapshot`, `Ack`, `Error`.
   - Champs: `game_id`, `player_id`, `seq`, `event_id`, `client_cmd_id`, `ts`.
-- Serveur Go autoritaire (ordre deterministe par salle):
+- Moteur Rust (crate `rules/crates/table`, pur, sans I/O):
   - valide les actions minimales (appartenance carte, zone source valide, tour de parole optionnel);
-  - applique l'action;
-  - incremente `seq`;
-  - journalise (`game_events`);
-  - envoie a chaque joueur sa vue de l'event.
+  - applique l'action, incremente `seq`, rend l'event complet et la vue de chaque joueur;
+  - produit et recharge les snapshots.
+- Serveur Go autoritaire (ordre des commandes par salle):
+  - authentifie, tient les salles et les connexions;
+  - transmet les commandes au moteur sans les interpreter;
+  - journalise l'event (`game_events`), puis envoie a chaque joueur sa vue.
+- Liaison Go/Rust: processus Rust separe (`rules/crates/service`), messages Protobuf sur socket local. Si le moteur redemarre, Go recharge le dernier snapshot et rejoue la suite du journal.
 - Information cachee:
   - events, snapshots et reprises passent par une projection par joueur: main adverse, ordre des bibliotheques et cartes face cachee sont masques (seuls les nombres sont visibles);
   - un event masque garde son `seq`, pour que chaque client recoive une suite sans trou;
@@ -324,18 +337,20 @@ Index:
   - snapshots periodiques.
 - Actions sandbox: creer/rejoindre salle, charger deck, shuffle (seed serveur), draw, move, tap/untap, counters, points de vie, de/piece, chat, undo limite (optionnel).
 - Actions explicites de tour: joueur actif, numero de tour, phase, fin de tour, declaration d'attaquants et de bloqueurs, degats, passer. Le serveur les diffuse sans verifier les regles; le mode Horde et Thalweg en ont besoin.
-- Chaque salle declare son moteur (`sandbox` seul au depart), pour pouvoir ajouter `rules` sans changer le protocole existant.
+- Chaque salle declare son mode (`sandbox` seul au depart), pour pouvoir ajouter `rules` sans changer le protocole existant. Le meme moteur porte les deux.
+- La version des regles (actuelles, 9e edition...) est choisie a la creation de la partie et enregistree avec elle. Seules les cartes deja parues a cette date sont admises (par `oracle_id`, une reedition recente reste jouable). En sandbox elle regle le mulligan et affiche un rappel; en mode `rules`, voir `docs/ENGINE.md` (section 6).
+- Possible plus tard, non construit ici: moteur embarque dans le client (hors ligne, bot) ou partie hebergee par un joueur. Dans ce dernier cas, l'hote peut techniquement lire les cartes cachees: a reserver aux parties entre amis.
 - Client jeu MVP: **Unity (decision prise pour test)**.
   - Cible initiale: PC natif (Linux/Windows/macOS) pour valider l'ergonomie de table; mobile ensuite.
   - Le client Unity gere le rendu plateau/interaction; il appelle l'API Go (auth, decks) et le WS jeu.
-  - Le serveur Go reste autoritaire (validation minimale, ordre des events, snapshots, reconnexion).
+  - Le serveur reste autoritaire (moteur Rust pour la validation, Go pour l'ordre, le journal et la reconnexion).
   - Projet dans `/game`; logique cliente (etat, protocole) testee avec Unity Test Framework, rendu valide en smoke manuel.
   - Avant Unity, valider le protocole de bout en bout avec un client Go minimal (celui des tests d'integration).
   - WebGL Unity possible plus tard, mais lourd; pas prioritaire pour le MVP.
 
 **Tests first (avant implementation)**:
-- Ecrire tests unitaires moteur salle: validation action, seq monotone, idempotence, replay/snapshot, shuffle seedee deterministe, projection par joueur (aucune information cachee ne fuit).
-- Ecrire tests integration WS+Mongo: 2 clients, ack, diffusion, reprise `last_seq`/snapshot, deconnexion/reconnexion.
+- Ecrire tests unitaires Rust du moteur: validation action, seq monotone, idempotence, replay/snapshot, shuffle seedee deterministe, projection par joueur (aucune information cachee ne fuit).
+- Ecrire tests integration WS+Mongo+moteur: arret du moteur en cours de partie puis reprise sans perte, 2 clients, ack, diffusion, reprise `last_seq`/snapshot, deconnexion/reconnexion.
 - Ecrire tests contrat Protobuf (encode/decode + fixtures golden) avant de brancher le client.
 - Verifier RED puis GREEN par increment (protocole -> moteur -> WS -> client).
 
@@ -376,6 +391,7 @@ Index:
 
 ### Phase 9 - Moteur de regles (optionnel)
 **But**: appliquer les regles MTG pour un ensemble de cartes supporte.
+- S'ajoute au moteur de la phase 7 (etat, zones, evenements et vues deja en place).
 - Conception, jalons M0 a M6, tests et risques: `docs/ENGINE.md`.
 - Une carte est comprise en entier ou refusee; elle reste jouable en sandbox.
 - Decks Pauper en premier (meilleure couverture mesuree).
@@ -395,13 +411,14 @@ Index:
 
 ## Decisions a prendre
 
-- Hebergement: machine locale, VPS, ou NAS (impact TLS/reseau/sauvegardes). A trancher avant la phase 4. Sur x86, verifier que le CPU supporte AVX (requis par `mongo:8`).
+- Hebergement: machine locale, VPS, ou NAS (impact TLS/reseau/sauvegardes). A trancher avant l'usage sur telephone; un reseau prive (Tailscale) evite d'acheter un domaine et d'ouvrir un port. Sur x86, verifier que le CPU supporte AVX (requis par `mongo:8`).
 
 ## Decisions prises
 
 - Inventaire par variante complete (carte, finish, etat, langue).
 - Multi-utilisateur des le debut, inscription sur invitation.
-- Moteur de regles en Rust, alimente par un parseur du texte Oracle anglais; Forge en reference.
+- Un seul moteur de partie en Rust, pour la sandbox puis les regles, independant de l'endroit ou il tourne. Le serveur Go reste pour les comptes, la collection, les decks et les salles.
+- Regles en Rust, alimente par un parseur du texte Oracle anglais; Forge en reference.
 - Contrat HTTP ecrit a la main dans `server/openapi.yaml`: les types des clients en sont generes, les tests Go verifient les reponses. Le jeu reste en Protobuf.
 - Import bulk Scryfall `all_cards` comme source principale des cartes et des prix.
 - Client jeu: **Unity** pour le test de la partie jeu (cible initiale PC natif), avec protocole WebSocket binaire + Protobuf vers le back-end Go.

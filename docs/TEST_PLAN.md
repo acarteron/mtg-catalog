@@ -156,7 +156,7 @@ Import bulk (fixture reduite):
 - Import/export texte Arena: round trip sur exemples valides.
 - Ligne import invalide: erreur de parsing localisee (numero de ligne/message clair).
 
-### 5.7 Serveur: moteur de salle (jeu sandbox)
+### 5.7 Moteur de partie Rust (jeu sandbox)
 - Application d'action valide: produit l'event attendu et incremente `seq`.
 - Action invalide: rejet (carte absente, zone source invalide, joueur non proprietaire selon regle sandbox).
 - Idempotence: meme `client_cmd_id` du meme joueur rejoue la meme reponse, pas de double event.
@@ -166,6 +166,8 @@ Import bulk (fixture reduite):
 - Reprise: calcul des events manquants depuis `last_seq`.
 - Snapshot: etat reconstruit = etat obtenu par rejeu des events.
 - Shuffle: meme seed => meme ordre.
+
+- Version des regles: carte parue apres la date du profil refusee et nommee; reedition recente d'une carte ancienne acceptee; carte parue le jour meme acceptee; impression numerique ignoree.
 
 ### 5.8 Front: utilitaires et parsing scan
 - Parser OCR bas de carte: extrait `set` et `collector_number` depuis lignes realistes.
@@ -178,9 +180,13 @@ Import bulk (fixture reduite):
 ### 5.9 Front: composants/hooks
 - Formulaire ajout manuel: validation champs requis.
 - Ecran confirmation scan: affiche donnees OCR et carte resolue avant ajout.
-- Store/UI (Zustand): transitions d'etat (loading, erreur, confirmation).
+- Etat des ecrans: transitions (loading, erreur, confirmation).
 - Hooks TanStack Query: invalidation collection apres ajout/modif/suppression (mock API).
-- File de mutations: un nouvel essai reutilise la meme `Idempotency-Key`.
+- Adresse du serveur: demandee au premier lancement, refusee si rien ne repond ou si ce n'est pas un serveur MTG; en changer ferme la session et n'envoie jamais l'ancien jeton.
+- Langue: celle de l'appareil, anglais si non traduite; choix garde; le nom et le texte d'une carte ne changent pas avec la langue de l'application.
+- Hors connexion: derniere collection lisible avec sa date, modifications refusees clairement, copie effacee a la deconnexion.
+- Nouvel essai d'un ajout: meme `Idempotency-Key`; contenu modifie: nouvelle cle.
+- Copie locale recente: remplacee des que le serveur repond, y compris dans un formulaire non modifie.
 
 ### 5.10 Moteur de regles: parseur Oracle
 - Une ligne est comprise en entier ou refusee; aucun mot n'est ignore.
@@ -381,7 +387,7 @@ Ordre d'execution recommande:
 ## 12. Livrables test
 
 - Ce document: `docs/TEST_PLAN.md`.
-- Fixtures: `server/testdata/` et `app/__fixtures__/` (a creer).
+- Fixtures front et fausse API: `app/src/testing/`.
 - Tests Go: `*_test.go` a cote du code + suites `integration` taggees.
-- Tests front: `*.test.ts(x)` a cote des composants/hooks.
+- Tests front: `app/src/__tests__/`.
 - Rapport couverture Go: `server/cover.out` (artefact local/CI).

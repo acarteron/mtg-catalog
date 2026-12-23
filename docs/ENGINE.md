@@ -2,6 +2,8 @@
 
 Conception du mode `rules` (phase 9 du plan). La sandbox (phase 7) n'en depend pas et reste le filet pour les cartes non supportees.
 
+Les deux modes partagent un seul moteur de partie en Rust. La phase 7 en ecrit la base (`crates/table`), la phase 9 y ajoute les regles (`crates/engine`). Le tout est pur: une action entre, des evenements sortent; pas de reseau, de base ni d'horloge. L'aleatoire vient d'une graine fournie. Le meme code peut donc tourner sur le serveur, chez un joueur hote ou sur l'appareil.
+
 Les numeros `CR` renvoient aux Comprehensive Rules. Ils sont a relire dans la version courante au moment d'implementer chaque partie.
 
 ## 1. Perimetre
@@ -23,8 +25,9 @@ Regle centrale: **une carte est comprise en entier ou refusee**. Le moteur ne li
 | Crate | Role | Etat |
 |---|---|---|
 | `rules/crates/oracle` | lexer, parseur, IR, mesure de couverture | premiere version |
-| `rules/crates/engine` | etat, tours, pile, combat, effets; pur, sans I/O | a faire |
-| `rules/crates/service` | processus WebSocket ou socket local, journal, vues | a faire |
+| `rules/crates/table` | objets, zones, joueurs, melange, evenements, vue par joueur, snapshots, actions de la sandbox; pur, sans I/O | phase 7 |
+| `rules/crates/engine` | par-dessus `table`: tours, priorite, pile, combat, effets; pur, sans I/O | phase 9 |
+| `rules/crates/service` | processus sur socket local, pilote par le serveur Go, pour les deux modes | phase 7 |
 
 ## 3. Ce que la mesure dit
 
@@ -112,6 +115,24 @@ Une resolution peut s'arreter pour poser une question ("vous pouvez defausser un
 
 Le passage par un evenement propose est a poser **des le premier jalon**: l'ajouter plus tard obligerait a reecrire tous les effets.
 
+### Versions des regles
+
+La version des regles se choisit a la creation de la partie et ne change plus. C'est une donnee (`RulesProfile`) lue par le moteur a chaque point de divergence, jamais une copie du moteur.
+
+| Difference | A verifier dans les regles de l'epoque |
+|---|---|
+| Blessures de combat sur la pile | de la 6e edition (1999) a M10 (2009) |
+| Brulure de mana | jusqu'a M10 (2009) |
+| Regle des legendes | changee avec Kamigawa (2004), puis M14 (2013) |
+| Mulligan | Paris, puis Vancouver (2015), puis Londres (2019) |
+| Lien de vie, contact mortel | capacites declenchees avant M10 |
+| Ordre des blessures entre bloqueurs | ajoute avec M10, retire avec Foundations (2024) |
+
+- Premier profil: les regles actuelles. Un second (9e edition, 2005) vient apres M3; d'ici la, les points de divergence sont isoles mais un seul comportement est ecrit.
+- Avant la 6e edition, il n'y a pas de pile (lots, interruptions): sandbox seulement.
+- Limite: Scryfall ne donne que le texte Oracle actuel. Un ancien profil applique les anciennes regles a des textes modernes. Une carte dont le sens a change demande une description manuelle par profil.
+- Cartes utilisables: seulement celles parues a la date du profil. Une carte est admise si son `oracle_id` a au moins une impression papier dont `released_at` ne depasse pas cette date; l'exemplaire joue peut etre une reedition plus recente. Le serveur le controle au chargement du deck, dans les deux modes, et nomme les cartes refusees.
+
 ## 7. Evenements et information cachee
 
 Le moteur emet des evenements complets (`CardDrawn`, `DamageDealt`, `ZoneChanged`...). Une fonction pure en tire la vue de chaque joueur:
@@ -126,9 +147,9 @@ Une carte cachee garde un identifiant opaque, renouvele a chaque melange, pour q
 ## 8. Integration avec le serveur Go
 
 - Processus Rust separe. Le serveur Go garde comptes, decks, salles et connexions.
-- Chaque salle a un moteur: `sandbox` (Go) ou `rules` (ce service).
+- Chaque salle a un mode, `sandbox` ou `rules`, portes tous deux par ce service. Go transmet les commandes sans les interpreter, tient le journal et envoie a chacun sa vue.
 - Protobuf, en plus des messages de la phase 7: `DecisionRequest`, `DecisionResponse`, `PlayerView`.
-- Persistance: graine + decks + suite des decisions + version du moteur et des cartes. Rejouer redonne exactement la partie; des instantanes evitent de tout rejouer.
+- Persistance: profil de regles + graine + decks + suite des decisions + version du moteur et des cartes. Rejouer redonne exactement la partie; des instantanes evitent de tout rejouer.
 - Une partie commencee finit avec la version du moteur et des cartes qui l'a ouverte. Sinon le rejeu diverge.
 
 ## 9. Bot et Thalweg
@@ -149,7 +170,7 @@ Chaque jalon suit le test-first et finit sur un critere verifiable.
 | **M3** | capacites declenchees, jetons, marqueurs, derniere information connue | deux decks Pauper differents, resultats conformes a Forge |
 | **M4** | couches completes, auras, equipements, seigneurs | cas d'ecole des couches et des dependances |
 | **M5** | remplacement, prevention, cartes copiees | cas d'ecole de CR 616 |
-| **M6** | service, protocole, reprise, client | deux humains finissent une partie avec coupure et reprise |
+| **M6** | decisions dans le service et le protocole, reprise, client | deux humains finissent une partie avec coupure et reprise |
 
 **Point de decision apres M3**: continuer, ou integrer Forge comme moteur. Si M3 demande beaucoup plus d'effort que M1 et M2 reunis, Forge est la voie raisonnable.
 
