@@ -424,6 +424,8 @@ components:
         type_line: { type: string }
         mana_cost: { type: string }
         oracle_text: { type: string }
+        printed_type_line: { type: string, description: "Type as written on this printing, when not English." }
+        printed_text: { type: string, description: "Text as written on this printing, when not English." }
         images:
           nullable: true
           allOf: [{ $ref: "#/components/schemas/Images" }]
@@ -444,6 +446,8 @@ components:
         type_line: { type: string }
         mana_cost: { type: string }
         oracle_text: { type: string }
+        printed_type_line: { type: string, description: "Type as written on this printing, when not English." }
+        printed_text: { type: string, description: "Text as written on this printing, when not English." }
         images:
           nullable: true
           description: Null when each face has its own images.

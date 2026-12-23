@@ -37,6 +37,8 @@ type cardJSON struct {
 	TypeLine        string      `json:"type_line"`
 	ManaCost        string      `json:"mana_cost"`
 	OracleText      string      `json:"oracle_text"`
+	PrintedType     string      `json:"printed_type_line,omitempty"`
+	PrintedText     string      `json:"printed_text,omitempty"`
 	Images          *imagesJSON `json:"images"`
 	Faces           []faceJSON  `json:"faces"`
 	Prices          []priceJSON `json:"prices"`
@@ -49,6 +51,8 @@ type faceJSON struct {
 	TypeLine    string      `json:"type_line"`
 	ManaCost    string      `json:"mana_cost"`
 	OracleText  string      `json:"oracle_text"`
+	PrintedType string      `json:"printed_type_line,omitempty"`
+	PrintedText string      `json:"printed_text,omitempty"`
 	Images      *imagesJSON `json:"images"`
 }
 
@@ -79,13 +83,14 @@ func toCard(r cards.Resolved) cardJSON {
 		ScryfallID: c.ScryfallID, OracleID: c.OracleID, Name: c.Name, PrintedName: c.PrintedName,
 		Set: c.Set, SetName: c.SetName, CollectorNumber: c.CollectorNumber, Lang: c.Lang, Rarity: c.Rarity,
 		TypeLine: c.TypeLine, ManaCost: c.ManaCost, OracleText: c.OracleText,
+		PrintedType: c.PrintedType, PrintedText: c.PrintedText,
 		Images: (*imagesJSON)(c.Images), Faces: []faceJSON{}, Prices: []priceJSON{},
 		PricesUpdatedAt: c.UpdatedAt.UTC(),
 	}
 	for _, f := range c.Faces {
 		out.Faces = append(out.Faces, faceJSON{
 			Name: f.Name, PrintedName: f.PrintedName, TypeLine: f.TypeLine, ManaCost: f.ManaCost,
-			OracleText: f.OracleText, Images: (*imagesJSON)(f.Images),
+			OracleText: f.OracleText, PrintedType: f.PrintedType, PrintedText: f.PrintedText, Images: (*imagesJSON)(f.Images),
 		})
 	}
 	for _, p := range r.Prices {

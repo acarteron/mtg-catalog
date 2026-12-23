@@ -11,30 +11,33 @@ import (
 
 // Card is one printing in one language, as stored in cards_cache.
 type Card struct {
-	ScryfallID      string   `bson:"scryfall_id"`
-	OracleID        string   `bson:"oracle_id"`
-	Name            string   `bson:"name"`
-	PrintedName     string   `bson:"printed_name,omitempty"`
-	Set             string   `bson:"set"`
-	SetName         string   `bson:"set_name"`
-	Rarity          string   `bson:"rarity"`
-	Layout          string   `bson:"layout"`
-	ReleasedAt      string   `bson:"released_at"` // 2006-01-02
-	Digital         bool     `bson:"digital,omitempty"`
-	Rank            *int     `bson:"edhrec_rank,omitempty"` // popularity, 1 is the most played
-	CollectorNumber string   `bson:"collector_number"`
-	Lang            string   `bson:"lang"`
-	ManaValue       float64  `bson:"cmc"`
-	ManaCost        string   `bson:"mana_cost,omitempty"`
-	TypeLine        string   `bson:"type_line"`
-	OracleText      string   `bson:"oracle_text,omitempty"`
-	Power           string   `bson:"power,omitempty"`
-	Toughness       string   `bson:"toughness,omitempty"`
-	Loyalty         string   `bson:"loyalty,omitempty"`
-	Colors          []string `bson:"colors,omitempty"`
-	ColorIdentity   []string `bson:"color_identity"`
-	Keywords        []string `bson:"keywords"`
-	Finishes        []string `bson:"finishes"`
+	ScryfallID      string  `bson:"scryfall_id"`
+	OracleID        string  `bson:"oracle_id"`
+	Name            string  `bson:"name"`
+	PrintedName     string  `bson:"printed_name,omitempty"`
+	Set             string  `bson:"set"`
+	SetName         string  `bson:"set_name"`
+	Rarity          string  `bson:"rarity"`
+	Layout          string  `bson:"layout"`
+	ReleasedAt      string  `bson:"released_at"` // 2006-01-02
+	Digital         bool    `bson:"digital,omitempty"`
+	Rank            *int    `bson:"edhrec_rank,omitempty"` // popularity, 1 is the most played
+	CollectorNumber string  `bson:"collector_number"`
+	Lang            string  `bson:"lang"`
+	ManaValue       float64 `bson:"cmc"`
+	ManaCost        string  `bson:"mana_cost,omitempty"`
+	TypeLine        string  `bson:"type_line"`
+	OracleText      string  `bson:"oracle_text,omitempty"`
+	// Type and text as written on this printing. Empty in English: the current wording is above.
+	PrintedType   string   `bson:"printed_type_line,omitempty"`
+	PrintedText   string   `bson:"printed_text,omitempty"`
+	Power         string   `bson:"power,omitempty"`
+	Toughness     string   `bson:"toughness,omitempty"`
+	Loyalty       string   `bson:"loyalty,omitempty"`
+	Colors        []string `bson:"colors,omitempty"`
+	ColorIdentity []string `bson:"color_identity"`
+	Keywords      []string `bson:"keywords"`
+	Finishes      []string `bson:"finishes"`
 	// Formats where the card is legal, restricted or banned. Any other format: not legal.
 	Legalities map[string]string `bson:"legalities"`
 	// Nil when each face has its own images.
@@ -51,6 +54,8 @@ type Face struct {
 	TypeLine    string   `bson:"type_line,omitempty" json:"type_line"`
 	ManaCost    string   `bson:"mana_cost,omitempty" json:"mana_cost"`
 	OracleText  string   `bson:"oracle_text,omitempty" json:"oracle_text"`
+	PrintedType string   `bson:"printed_type_line,omitempty" json:"printed_type_line"`
+	PrintedText string   `bson:"printed_text,omitempty" json:"printed_text"`
 	Power       string   `bson:"power,omitempty" json:"power"`
 	Toughness   string   `bson:"toughness,omitempty" json:"toughness"`
 	Loyalty     string   `bson:"loyalty,omitempty" json:"loyalty"`
@@ -93,6 +98,8 @@ func FromScryfall(data []byte) (Card, error) {
 		ManaCost        string             `json:"mana_cost"`
 		TypeLine        string             `json:"type_line"`
 		OracleText      string             `json:"oracle_text"`
+		PrintedType     string             `json:"printed_type_line"`
+		PrintedText     string             `json:"printed_text"`
 		Power           string             `json:"power"`
 		Toughness       string             `json:"toughness"`
 		Loyalty         string             `json:"loyalty"`
@@ -117,6 +124,7 @@ func FromScryfall(data []byte) (Card, error) {
 		Set: strings.ToLower(in.Set), CollectorNumber: in.CollectorNumber, Lang: strings.ToLower(in.Lang),
 		SetName: in.SetName, Rarity: in.Rarity, Layout: in.Layout, ReleasedAt: in.ReleasedAt, Digital: in.Digital, Rank: in.Rank,
 		ManaValue: in.CMC, ManaCost: in.ManaCost, TypeLine: in.TypeLine, OracleText: in.OracleText,
+		PrintedType: in.PrintedType, PrintedText: in.PrintedText,
 		Power: in.Power, Toughness: in.Toughness, Loyalty: in.Loyalty,
 		Colors: in.Colors, ColorIdentity: in.ColorIdentity, Keywords: in.Keywords, Finishes: in.Finishes,
 		Legalities: map[string]string{}, Images: in.Images,

@@ -155,3 +155,21 @@ func TestSearch_FollowsTheContract(t *testing.T) {
 		}
 	}
 }
+
+func TestResolve_GivesTheTextWrittenOnTheCard(t *testing.T) {
+	cat := &fakeCatalog{resolved: cards.Resolved{Card: cards.Card{
+		ScryfallID: "s", TypeLine: "Instant", OracleText: "Deal 3.", PrintedType: "Éphémère", PrintedText: "Inflige 3.",
+		Faces: []cards.Face{{Name: "A", PrintedType: "Créature", PrintedText: "Vol"}},
+	}}}
+	code, body := call(t, cat, "POST", "/api/cards/resolve", `{"set":"a","collector_number":"1","lang":"fr"}`, true)
+	if code != 200 {
+		t.Fatalf("got %d %s", code, body)
+	}
+	for _, want := range []string{
+		`"printed_type_line":"Éphémère"`, `"printed_text":"Inflige 3."`, `"printed_type_line":"Créature"`, `"printed_text":"Vol"`, `"oracle_text":"Deal 3."`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("no %s in %s", want, body)
+		}
+	}
+}
