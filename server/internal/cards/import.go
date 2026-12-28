@@ -18,7 +18,7 @@ import (
 const BatchSize = 1000
 
 // StateVersion changes when the stored form does: the cards are then imported again.
-const StateVersion = 2
+const StateVersion = 3
 
 type Store interface {
 	UpsertCards(context.Context, []Card) error

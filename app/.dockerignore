@@ -4,3 +4,4 @@ dist
 Dockerfile
 android
 ios
+modules/*/android/build

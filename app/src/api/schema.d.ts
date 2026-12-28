@@ -77,6 +77,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cards/recognize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find a card from the text read on its photo
+         * @description The client reads the text (OCR) and sends the lines; the picture stays on the device. The set,
+         *     the number and the language come from the bottom of the card, the name from its top. Misread
+         *     letters are allowed for. The user must always confirm the card before it is added.
+         */
+        post: operations["recognizeCard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cards/search": {
         parameters: {
             query?: never;
@@ -455,6 +477,58 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    recognizeCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    lines: {
+                        /** @example 2X2 • FR */
+                        text: string;
+                        /** @description Distance from the top of the card, in any unit. */
+                        top: number;
+                    }[];
+                    /**
+                     * @description Language to prefer when the card does not say its own. English by default.
+                     * @example fr
+                     */
+                    lang?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The cards it can be, best first. Empty when nothing was recognized. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description From the surest to the least sure. With a number there is one candidate; with a name only, the editions of the card.
+                         * @enum {string}
+                         */
+                        matched_by: "number_and_name" | "number" | "name" | "none";
+                        /** @description What the bottom of the card seems to say, to fill in a form. Empty when unread. */
+                        read: {
+                            set: string;
+                            collector_number: string;
+                            lang: string;
+                        };
+                        candidates: components["schemas"]["Card"][];
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
             500: components["responses"]["Error"];
         };
     };

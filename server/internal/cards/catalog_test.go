@@ -33,6 +33,7 @@ func (s shelf) EnglishPrintings(_ context.Context, keys []cards.PrintKey) ([]car
 func (s shelf) where(ok func(cards.Card) bool) []cards.Card {
 	return slices.DeleteFunc(slices.Clone(s), func(c cards.Card) bool { return !ok(c) })
 }
+func (shelf) CardsNamed(context.Context, string) ([]cards.NameEntry, error)       { return nil, nil }
 func (shelf) SearchNames(context.Context, string, int) ([]cards.NameEntry, error) { return nil, nil }
 
 func printing(id, number, lang string, eur, foil *int64) cards.Card {
@@ -200,5 +201,24 @@ func TestPrintings_OnePerEditionRecentFirstPaperOnly(t *testing.T) {
 	}
 	if _, err := c.Printings(context.Background(), "nothing", "fr"); !errors.Is(err, cards.ErrNotFound) {
 		t.Errorf("unknown card: %v", err)
+	}
+}
+
+func TestByName_WholeNamesInAnyLanguage(t *testing.T) {
+	c := cards.Catalog{Reader: library{shelf{
+		card("dragon", "shivan", "4ed", "220", "en", "1995-04-01", "Shivan Dragon", ""),
+		card("bolt-old", "bolt", "m10", "146", "en", "2009-07-17", "Lightning Bolt", ""),
+		card("bolt-new", "bolt", "2x2", "117", "en", "2022-07-08", "Lightning Bolt", ""),
+		card("bolt-fr", "bolt", "m10", "146", "fr", "2009-07-17", "Lightning Bolt", "Foudre"),
+		card("ice", "ice", "dmr", "215", "en", "2023-01-13", "Fire // Ice", ""),
+	}}}
+	for _, tc := range []struct{ name, lang, id string }{
+		{"lightning bolt", "", "bolt-new"}, {"Lightning Bolt", "fr", "bolt-fr"}, {"Foudre", "", "bolt-new"}, {"FOUDRE", "fr", "bolt-fr"},
+		{"Fire // Ice", "", "ice"}, {"Fire", "", "ice"}, {"Dragon", "", ""}, {"Lightning Bolt again", "", ""}, {"", "", ""},
+	} {
+		r, err := c.ByName(context.Background(), tc.name, tc.lang)
+		if r.Card.ScryfallID != tc.id || (tc.id == "") != errors.Is(err, cards.ErrNotFound) {
+			t.Errorf("%q %q: got %q, %v", tc.name, tc.lang, r.Card.ScryfallID, err)
+		}
 	}
 }

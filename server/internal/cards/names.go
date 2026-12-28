@@ -23,6 +23,8 @@ type NameEntry struct {
 	Rank int `bson:"rank"`
 	// Folded names in every language, whole and from each of their words.
 	Terms []string `bson:"terms"`
+	// Folded names in every language, whole only: of the card and of each of its faces.
+	Whole []string `bson:"whole"`
 }
 
 var folds = strings.NewReplacer("æ", "ae", "œ", "oe", "ß", "ss", "ø", "o", "'", "", "\u2019", "")
@@ -52,6 +54,7 @@ type named struct {
 	entry NameEntry
 	best  Card
 	terms map[string]struct{}
+	whole map[string]struct{}
 }
 
 func (n *Names) Add(c Card) {
@@ -67,15 +70,12 @@ func (n *Names) Add(c Card) {
 	}
 	e := n.cards[c.OracleID]
 	if e == nil {
-		e = &named{terms: map[string]struct{}{}}
+		e = &named{terms: map[string]struct{}{}, whole: map[string]struct{}{}}
 		n.cards[c.OracleID] = e
 	}
-	names := []string{c.Name, c.PrintedName}
-	for _, f := range c.Faces {
-		names = append(names, f.Name, f.PrintedName)
-	}
-	for _, name := range names {
-		for t := Fold(name); t != ""; {
+	for _, name := range foldedNames(c) {
+		e.whole[name] = struct{}{}
+		for t := name; t != ""; {
 			e.terms[t] = struct{}{}
 			_, t, _ = strings.Cut(t, " ")
 		}
@@ -110,6 +110,7 @@ func (n *Names) Entries() []NameEntry {
 	out := make([]NameEntry, 0, len(n.cards))
 	for _, e := range n.cards {
 		e.entry.Terms = slices.Sorted(maps.Keys(e.terms))
+		e.entry.Whole = slices.Sorted(maps.Keys(e.whole))
 		out = append(out, e.entry)
 	}
 	return out

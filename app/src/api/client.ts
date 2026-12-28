@@ -10,6 +10,7 @@ export type Finish = Schemas['Finish'];
 export type Item = Schemas['Item'];
 export type Price = Schemas['Price'];
 export type Value = paths['/api/collection/value']['get']['responses']['200']['content']['application/json'];
+export type Recognition = paths['/api/cards/recognize']['post']['responses']['200']['content']['application/json'];
 export type Addition = NonNullable<paths['/api/collection']['post']['requestBody']>['content']['application/json'];
 export type Change = NonNullable<paths['/api/collection/{id}']['patch']['requestBody']>['content']['application/json'];
 /** `unreachable`: no answer from the API, the request may or may not have been applied. */
@@ -90,6 +91,7 @@ export const api = {
   login: (email: string, password: string) => answer(http.POST('/api/auth/login', { body: { email, password } })),
   resolve: (set: string, collector_number: string, lang: string) =>
     answer(http.POST('/api/cards/resolve', { body: { set, collector_number, lang } })),
+  recognize: (lines: { text: string; top: number }[], lang: string) => answer(http.POST('/api/cards/recognize', { body: { lines, lang } })),
   search: async (q: string) => (await answer(http.GET('/api/cards/search', { params: { query: { q } } }))).results,
   printings: async (oracle_id: string, lang: string) =>
     (await answer(http.GET('/api/cards/{oracle_id}/printings', { params: { path: { oracle_id }, query: { lang } } }))).printings,

@@ -181,3 +181,19 @@ func TestStore_SearchNames(t *testing.T) {
 		t.Errorf("limit: %d, %v", len(hits), err)
 	}
 }
+
+func TestStore_CardsNamed(t *testing.T) {
+	ctx := context.Background()
+	store := cards.NewStore(testDatabase(t, "mtg_test_named"))
+	if err := store.ReplaceNames(ctx, []cards.NameEntry{
+		{OracleID: "rare", Rank: 9, Terms: []string{"foret"}, Whole: []string{"forest", "foret"}},
+		{OracleID: "played", Rank: 1, Whole: []string{"foret"}},
+		{OracleID: "elves", Rank: 1, Terms: []string{"elfes de la foret", "foret"}, Whole: []string{"elfes de la foret"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	found, err := store.CardsNamed(ctx, "foret")
+	if err != nil || len(found) != 2 || found[0].OracleID != "played" || found[1].OracleID != "rare" {
+		t.Fatalf("got %+v, %v", found, err)
+	}
+}

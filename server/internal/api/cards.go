@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"strconv"
 	"time"
+	"unicode/utf8"
 
 	"github.com/acarteron/mtg/server/internal/auth"
 	"github.com/acarteron/mtg/server/internal/cards"
@@ -20,6 +21,7 @@ type Catalog interface {
 	Resolve(ctx context.Context, set, number, lang string) (cards.Resolved, error)
 	Search(ctx context.Context, q string, limit int) ([]cards.NameEntry, error)
 	Printings(ctx context.Context, oracleID, lang string) ([]cards.Resolved, error)
+	Recognize(ctx context.Context, lines []cards.Line, hint string) (cards.Recognition, error)
 }
 
 // The JSON types below follow openapi.yaml, which is the contract.
@@ -120,6 +122,56 @@ func resolveCard(catalog Catalog) http.HandlerFunc {
 			Card         cardJSON `json:"card"`
 			LangFallback bool     `json:"lang_fallback"`
 		}{toCard(found), found.LangFallback})
+	}
+}
+
+const maxLines, maxLineLength = 200, 500
+
+func recognizeCard(catalog Catalog) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Lines []struct {
+				Text string  `json:"text"`
+				Top  float64 `json:"top"`
+			} `json:"lines"`
+			Lang string `json:"lang"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		if in.Lines == nil || len(in.Lines) > maxLines {
+			writeError(w, http.StatusBadRequest, "invalid_request", fmt.Sprintf("lines must hold at most %d lines", maxLines))
+			return
+		}
+		lines := make([]cards.Line, len(in.Lines))
+		for i, l := range in.Lines {
+			if utf8.RuneCountInString(l.Text) > maxLineLength {
+				writeError(w, http.StatusBadRequest, "invalid_request", "a line is too long")
+				return
+			}
+			lines[i] = cards.Line{Text: l.Text, Top: l.Top}
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+		defer cancel()
+		found, err := catalog.Recognize(ctx, lines, in.Lang)
+		if err != nil {
+			fail(w, r, err)
+			return
+		}
+		type read struct {
+			Set    string `json:"set"`
+			Number string `json:"collector_number"`
+			Lang   string `json:"lang"`
+		}
+		out := struct {
+			By         cards.Match `json:"matched_by"`
+			Read       read        `json:"read"`
+			Candidates []cardJSON  `json:"candidates"`
+		}{found.By, read(found.Read), make([]cardJSON, 0, len(found.Candidates))}
+		for _, c := range found.Candidates {
+			out.Candidates = append(out.Candidates, toCard(c))
+		}
+		writeJSON(w, http.StatusOK, out)
 	}
 }
 

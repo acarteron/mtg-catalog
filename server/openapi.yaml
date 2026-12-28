@@ -115,6 +115,68 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "500": { $ref: "#/components/responses/Error" }
+  /api/cards/recognize:
+    post:
+      operationId: recognizeCard
+      security: [{ bearer: [] }]
+      summary: Find a card from the text read on its photo
+      description: |
+        The client reads the text (OCR) and sends the lines; the picture stays on the device. The set,
+        the number and the language come from the bottom of the card, the name from its top. Misread
+        letters are allowed for. The user must always confirm the card before it is added.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [lines]
+              properties:
+                lines:
+                  type: array
+                  maxItems: 200
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [text, top]
+                    properties:
+                      text: { type: string, maxLength: 500, example: 2X2 • FR }
+                      top: { type: number, description: "Distance from the top of the card, in any unit." }
+                lang:
+                  type: string
+                  description: Language to prefer when the card does not say its own. English by default.
+                  example: fr
+      responses:
+        "200":
+          description: The cards it can be, best first. Empty when nothing was recognized.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [matched_by, read, candidates]
+                properties:
+                  matched_by:
+                    type: string
+                    enum: [number_and_name, number, name, none]
+                    description: From the surest to the least sure. With a number there is one candidate; with a name only, the editions of the card.
+                  read:
+                    type: object
+                    description: What the bottom of the card seems to say, to fill in a form. Empty when unread.
+                    additionalProperties: false
+                    required: [set, collector_number, lang]
+                    properties:
+                      set: { type: string }
+                      collector_number: { type: string }
+                      lang: { type: string }
+                  candidates:
+                    type: array
+                    maxItems: 100
+                    items: { $ref: "#/components/schemas/Card" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
   /api/cards/search:
     get:
       operationId: searchCards
