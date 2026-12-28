@@ -9,6 +9,13 @@ export function splitSymbols(text: string): Part[] {
     .filter((part) => part !== '');
 }
 
+/** The text as a screen reader says it. */
+export const spoken = (parts: Part[], say: (symbol: string) => string): string =>
+  parts
+    .map((p, i) => (typeof p === 'string' ? p : (typeof (parts[i - 1] ?? '') === 'string' ? '' : ', ') + say(p.symbol)))
+    .join('')
+    .trim();
+
 const files: Record<string, string> = { '½': 'HALF', '∞': 'INFINITY' };
 
 export const symbolUri = (symbol: string): string =>

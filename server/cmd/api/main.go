@@ -19,6 +19,7 @@ import (
 	"github.com/acarteron/mtg/server/internal/collection"
 	"github.com/acarteron/mtg/server/internal/config"
 	"github.com/acarteron/mtg/server/internal/db"
+	"github.com/acarteron/mtg/server/internal/decks"
 	"github.com/acarteron/mtg/server/internal/scryfall"
 	"go.mongodb.org/mongo-driver/v2/mongo/readpref"
 )
@@ -129,6 +130,7 @@ func serve(ctx context.Context, cfg config.Config, ln net.Listener) error {
 		Collection: collection.Service{
 			Store: collection.NewStore(client.Database(cfg.MongoDB)), Cards: catalog, Now: time.Now,
 		},
+		Decks: decks.Service{Store: decks.NewStore(client.Database(cfg.MongoDB)), Cards: catalog, Now: time.Now},
 	}), ReadHeaderTimeout: 5 * time.Second}
 	failed := make(chan error, 1)
 	go func() { failed <- srv.Serve(ln) }()

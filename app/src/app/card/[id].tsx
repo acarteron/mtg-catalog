@@ -62,7 +62,7 @@ function Line({ row }: { row: Row }) {
     <>
       <View style={[styles.line, { alignItems: 'flex-start' }]}>
         <CardImage uri={(card && cardImages(card)?.normal) ?? row.image} width={240} name={row.name ?? t.withdrawn} />
-        <View style={{ gap: 8, flexShrink: 1, flexGrow: 1, flexBasis: 280 }}>
+        <View style={{ gap: 8, flexShrink: 1, flexGrow: 1, flexBasis: 280, minWidth: 240 }}>
           <Label tone="title">{row.name ?? t.withdrawn}</Label>
           {row.englishName && row.englishName !== row.name ? <Label tone="muted">{row.englishName}</Label> : null}
           {row.set ? <Label>{t.printing(row.setName, row.set, row.number)}</Label> : null}

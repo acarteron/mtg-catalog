@@ -15,6 +15,7 @@ import (
 	"github.com/acarteron/mtg/server/internal/auth"
 	"github.com/acarteron/mtg/server/internal/cards"
 	"github.com/acarteron/mtg/server/internal/collection"
+	"github.com/acarteron/mtg/server/internal/decks"
 )
 
 type Catalog interface {
@@ -240,6 +241,10 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeJSON(w, http.StatusConflict, map[string]any{"error": map[string]string{
 			"code": "variant_exists", "message": err.Error(), "existing_id": exists.ID,
 		}})
+	case errors.Is(err, decks.ErrChanged):
+		writeError(w, http.StatusConflict, "deck_changed", err.Error())
+	case errors.Is(err, decks.ErrNotFound):
+		writeError(w, http.StatusNotFound, "deck_not_found", err.Error())
 	case errors.Is(err, collection.ErrNotFound):
 		writeError(w, http.StatusNotFound, "item_not_found", err.Error())
 	case errors.Is(err, cards.ErrNotFound):
@@ -252,7 +257,7 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, http.StatusConflict, "email_taken", err.Error())
 	case errors.Is(err, auth.ErrCredentials):
 		writeError(w, http.StatusUnauthorized, "invalid_credentials", err.Error())
-	case errors.Is(err, cards.ErrInvalid), errors.Is(err, auth.ErrInvalid), errors.Is(err, collection.ErrInvalid):
+	case errors.Is(err, cards.ErrInvalid), errors.Is(err, auth.ErrInvalid), errors.Is(err, collection.ErrInvalid), errors.Is(err, decks.ErrInvalid):
 		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
 	default:
 		log.Printf("%s %s: %v", r.Method, r.URL.Path, err)
@@ -262,7 +267,11 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 
 // decode reads the body into dst, or answers 400.
 func decode(w http.ResponseWriter, r *http.Request, dst any) bool {
-	if err := readJSON(w, r, dst); err != nil {
+	return decodeUpTo(w, r, dst, 64<<10)
+}
+
+func decodeUpTo(w http.ResponseWriter, r *http.Request, dst any, size int64) bool {
+	if err := readJSON(w, r, dst, size); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_request", "invalid JSON body: "+err.Error())
 		return false
 	}
@@ -270,8 +279,8 @@ func decode(w http.ResponseWriter, r *http.Request, dst any) bool {
 }
 
 // readJSON reads exactly one JSON value, without unknown fields.
-func readJSON(w http.ResponseWriter, r *http.Request, dst any) error {
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10))
+func readJSON(w http.ResponseWriter, r *http.Request, dst any, size int64) error {
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, size))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
 		return err

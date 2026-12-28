@@ -120,10 +120,13 @@ Regles d'ecriture:
 - `name`
 - `format`
 - `cards`: `[{ scryfall_id, qty, board }]` (`main`, `side`, `maybe`, `commander`)
+- `version`: augmente a chaque modification; une ecriture sur une version perimee est refusee (409)
+- `create_key`: cle d'idempotence de la creation
 - `created_at`, `updated_at`
 
 Index:
 - `{ user_id: 1, updated_at: -1 }`
+- unique `{ user_id: 1, create_key: 1 }`
 
 ### `games` (phase jeu)
 - `_id` (game_id)
@@ -161,10 +164,10 @@ Index:
 | Phase | Etat | Reste a faire |
 |---|---|---|
 | 0 a 3 - Cadrage, infra, base, API | Fait | |
-| 4 - Application collection | Presque fini | Essai sur un vrai telephone et sur l'iPad (Safari); accessibilite, avant la fin de la phase 6 |
+| 4 - Application collection | Presque fini | Essai sur un vrai telephone et sur l'iPad (Safari), lecteurs d'ecran compris |
 | 5 - Scan | Ecrit, a essayer | Mesure sur une trentaine de vraies cartes avec un vrai telephone; iPad (module Swift) |
-| **6 - Decks** | **Prochaine** | Tout; accessibilite avant la fin |
-| 7 - Jeu (moteur Rust, Unity) | A faire | Tout; decisions prises (PC puis tablettes, decks et scan dans le jeu) |
+| 6 - Decks | Ecrit, a essayer | Essai sur un vrai telephone et sur l'iPad |
+| **7 - Jeu (moteur Rust, Unity)** | **Prochaine etape** | Tout; decisions prises (PC puis tablettes, decks et scan dans le jeu) |
 | 7b - Mode Horde (optionnel) | A faire | Tout |
 | 8 - Durcissement | Commence | Sauvegarde quotidienne et restauration en place; le reste a faire |
 | 9 - Moteur de regles (optionnel) | M0 fait en avance | M1 et la suite, apres la phase 7 |
@@ -179,6 +182,7 @@ Details:
 - Phase 3 (API catalogue/collection): fait. Import bulk Scryfall fait et teste en conditions reelles (2026-12-23: 552 385 cartes, aucun refus, 2 min 12 s), lance par l'API: import hebdomadaire (`CARDS_SYNC_DAYS`), seulement si le fichier a change; `api sync` force un import; nouvel essai une heure apres un echec. Mesure: seules 1119 cartes francaises sur 60 634 ont un prix EUR, contre 99 386 sur 117 653 en anglais; le repli sur l'impression `en` est indispensable. Contrat `server/openapi.yaml` et routes `cards/resolve` et `cards/search` faits et testes sur le catalogue reel. Comptes faits et testes (inscription sur invitation, connexion, routes protegees, limite de tentatives, CORS). Collection et liste des editions faites et testees sur une copie du catalogue reel: 20 envois simultanes de la meme cle comptent une seule fois; pour 20 000 lignes, valeur en 2 s environ et page de 200 lignes en moins de 0,2 s. Prix d'achat et etiquettes remis a plus tard.
 - Phase 4 (application): version web faite et essayee dans un vrai navigateur (connexion, ajout par numero ou par nom, liste, filtre, valeur, modification, suppression, consultation serveur arrete, francais et anglais, changement de serveur). Servie par Caddy a la meme adresse que l'API. Version Android construite et essayee sur emulateur (connexion, ajout, liste, session gardee, consultation serveur arrete, mode sombre). Identifiant Android: `re.chasam.mtg`.
 - Phase 5 (scan): route `cards/recognize` et ecran "Par photo" faits. Lecture sur l'appareil (ML Kit, module Kotlin `app/modules/card-reader`), aucune photo n'est envoyee. Mesure sur 29 photos simulees a partir de scans Scryfall (floues, penchees), avec le vrai catalogue: bonne carte 29 fois sur 29, edition exacte en premier 25 fois; 4 ms par recherche. Les cartes francaises d'avant 2003 n'ont pas de scan et ne sont pas mesurees. ML Kit ne lit ici que l'alphabet latin.
+- Phase 6 (decks): API, ecrans de liste, de creation et de modification faits et essayes dans un vrai navigateur et sur l'emulateur Android avec le vrai catalogue (liste en francais et en anglais, ligne inconnue, carte interdite, ajout par nom, export). Import d'une liste en 0,3 s, lecture d'un deck en moins de 15 ms. Accessibilite faite, voir la phase 4. Les noms entiers demandent un nouvel import du catalogue: il se lance seul au prochain deploiement (2 min environ).
 - Phase 9 (moteur de regles): jalon M0 fait en avance (parseur de texte Oracle et mesure de couverture dans `rules/`). 35,3 % des cartes comprises en entier, 58,4 % en Pauper.
 
 ## Phases
@@ -276,7 +280,7 @@ Details:
 - Adresse du serveur: demandee au premier lancement (pre-remplie sur le web), verifiee avant d'etre gardee, modifiable dans les parametres. En changer ferme la session: le jeton d'un serveur n'est jamais envoye a un autre.
 - Langue de l'application: celle de l'appareil (francais, sinon anglais), modifiable dans les parametres. Une carte s'affiche dans la langue ou elle a ete ajoutee, texte compris. La recherche part de la langue de l'appareil.
 - Texte des cartes: symboles de mana et d'engagement dessines (images Scryfall), leur code si l'image manque.
-- Accessibilite (a faire, avant la fin de la phase 6): lecteurs d'ecran (VoiceOver, TalkBack, NVDA) avec les symboles lus dans la phrase, navigation au clavier et focus visible, contrastes, taille de texte du systeme, zones tactiles de 44 px. Deja en place: noms des champs, boutons et symboles; messages d'erreur annonces.
+- Accessibilite: symboles lus dans la phrase, titres, messages et quantites annonces, contrastes (4,5 pour les textes, 3 pour le bord des champs), taille de texte du systeme, zones tactiles de 44 px. Verifiee par des tests, et dans un navigateur par axe et un parcours au clavier seul, focus visible. Reste a ecouter avec de vrais lecteurs d'ecran (VoiceOver, TalkBack, NVDA).
 - Tests en deploiement local d'abord (voir `deploy/README.md`).
 - Flux manuel: saisie `set + numero` -> resolve -> confirmation -> ajout (quantite/etat/langue/finish).
 - TanStack Query (cache/retry/invalidation). Zustand non retenu: l'etat local de React suffit.

@@ -7,6 +7,11 @@ export type Card = Schemas['Card'];
 export type CardName = Schemas['CardName'];
 export type Condition = Schemas['Condition'];
 export type Finish = Schemas['Finish'];
+export type Board = Schemas['Board'];
+export type Deck = Schemas['Deck'];
+export type DeckContent = paths['/api/decks']['post']['requestBody']['content']['application/json'];
+export type DeckProblem = Deck['problems'][number];
+export type Format = Schemas['Format'];
 export type Item = Schemas['Item'];
 export type Price = Schemas['Price'];
 export type Value = paths['/api/collection/value']['get']['responses']['200']['content']['application/json'];
@@ -95,6 +100,17 @@ export const api = {
   search: async (q: string) => (await answer(http.GET('/api/cards/search', { params: { query: { q } } }))).results,
   printings: async (oracle_id: string, lang: string) =>
     (await answer(http.GET('/api/cards/{oracle_id}/printings', { params: { path: { oracle_id }, query: { lang } } }))).printings,
+  decks: async () => (await answer(http.GET('/api/decks'))).decks,
+  deck: (id: string) => answer(http.GET('/api/decks/{id}', { params: { path: { id } } })),
+  createDeck: (body: DeckContent, key: string) =>
+    answer(http.POST('/api/decks', { params: { header: { 'Idempotency-Key': key } }, body })),
+  updateDeck: (id: string, version: number, body: DeckContent) =>
+    answer(http.PUT('/api/decks/{id}', { params: { path: { id } }, body: { version, ...body } })),
+  removeDeck: async (id: string): Promise<void> => {
+    await answer(http.DELETE('/api/decks/{id}', { params: { path: { id } } }));
+  },
+  importDeck: (text: string, lang: string) => answer(http.POST('/api/decks/import', { body: { text, lang } })),
+  exportDeck: async (id: string) => (await answer(http.GET('/api/decks/{id}/export', { params: { path: { id } } }))).text,
   collectionPage: (cursor?: string) =>
     answer(http.GET('/api/collection', { params: { query: { limit: 200, cursor } } })),
   value: () => answer(http.GET('/api/collection/value')),

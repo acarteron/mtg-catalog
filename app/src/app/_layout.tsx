@@ -1,6 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { Platform, Pressable, Text } from 'react-native';
 
 import { queryClient } from '@/lib/queries';
 import { SessionProvider, useSession } from '@/lib/session';
@@ -34,11 +35,16 @@ function Screens() {
         screenOptions={{
           headerStyle: { backgroundColor: theme.surface },
           headerTintColor: theme.text,
+          // In browsers the arrow of the library is too small for a finger, and is read in English.
+          headerLeft: Platform.OS === 'web' ? ({ canGoBack }) => (canGoBack ? <Back /> : null) : undefined,
           contentStyle: { backgroundColor: theme.background },
         }}>
         <Stack.Protected guard={!!server && !!session}>
           <Stack.Screen name="index" options={{ title: t.collection }} />
           <Stack.Screen name="add" options={{ title: t.addCard }} />
+          <Stack.Screen name="decks" options={{ title: t.decks }} />
+          <Stack.Screen name="new-deck" options={{ title: t.newDeck }} />
+          <Stack.Screen name="deck/[id]" options={{ title: t.deck }} />
           <Stack.Screen name="card/[id]" options={{ title: t.detail }} />
         </Stack.Protected>
         <Stack.Protected guard={!!server && !session}>
@@ -52,5 +58,15 @@ function Screens() {
         </Stack.Protected>
       </Stack>
     </>
+  );
+}
+
+function Back() {
+  const { t } = useSettings();
+  const theme = useTheme();
+  return (
+    <Pressable role="button" accessibilityLabel={t.goBack} onPress={() => router.back()} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ color: theme.text, fontSize: 24 }}>←</Text>
+    </Pressable>
   );
 }

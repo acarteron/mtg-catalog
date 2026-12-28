@@ -22,6 +22,7 @@ export default function Collection() {
         <Total />
         <View style={styles.line}>
           <Button label={t.addCard} onPress={() => router.push('/add')} />
+          <Button label={t.decks} kind="plain" onPress={() => router.push('/decks')} />
           <Button label={t.settings} kind="plain" onPress={() => router.push('/settings')} />
         </View>
       </View>

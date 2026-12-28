@@ -63,6 +63,11 @@ func EnsureIndexes(ctx context.Context, database *mongo.Database) error {
 			Keys:    bson.D{{Key: "user_id", Value: 1}, {Key: "updated_at", Value: -1}},
 			Options: options.Index().SetName("user_updated"),
 		},
+		{
+			// A creation sent twice makes one deck.
+			Keys:    bson.D{{Key: "user_id", Value: 1}, {Key: "create_key", Value: 1}},
+			Options: options.Index().SetUnique(true).SetName("uniq_user_create_key"),
+		},
 	}); err != nil {
 		return err
 	}

@@ -172,3 +172,18 @@ func TestCORS_OnlyConfiguredOrigins(t *testing.T) {
 		t.Errorf("actual request: %v", rec.Header())
 	}
 }
+
+// Every method of the API must be allowed to the pages of the origins that may call it.
+func TestCORS_AllowsEveryMethodOfTheAPI(t *testing.T) {
+	h := api.NewHandler(api.Deps{Auth: fakeAuth{}, Origins: []string{"https://app.example"}})
+	for _, method := range []string{"GET", "POST", "PUT", "PATCH", "DELETE"} {
+		req := httptest.NewRequest("OPTIONS", "/api/decks/d1", nil)
+		req.Header.Set("Origin", "https://app.example")
+		req.Header.Set("Access-Control-Request-Method", method)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if !strings.Contains(rec.Header().Get("Access-Control-Allow-Methods"), method) {
+			t.Errorf("%s is refused: %q", method, rec.Header().Get("Access-Control-Allow-Methods"))
+		}
+	}
+}

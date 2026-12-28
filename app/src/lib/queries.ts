@@ -1,6 +1,8 @@
 import { QueryClient, useMutation, useQuery } from '@tanstack/react-query';
+import { useEffect, useReducer, useState } from 'react';
 
-import { type Addition, api, ApiError, type Change, type Item, type Value } from '@/api/client';
+import { type Addition, api, ApiError, type Change, codeOf, type DeckContent, type Item, type Value } from '@/api/client';
+import { DeckEditor } from './decks';
 import { deleteCopy, readCopy, writeCopy } from './offline';
 import { type Row, toRow } from './rows';
 
@@ -115,4 +117,57 @@ export async function openCopy(email: string): Promise<() => Promise<void>> {
 export async function forget(): Promise<void> {
   queryClient.clear();
   await deleteCopy().catch(() => {});
+}
+
+const decksKey = ['decks'];
+
+export const useDecks = () => useQuery({ queryKey: decksKey, queryFn: api.decks });
+
+export const useCreateDeck = () =>
+  useMutation({
+    mutationFn: ({ content, key }: { content: DeckContent; key: string }) => api.createDeck(content, key),
+    onSuccess: (deck) => {
+      queryClient.setQueryData(['deck', deck.id], deck);
+      void queryClient.invalidateQueries({ queryKey: decksKey });
+    },
+  });
+
+export const useRemoveDeck = (id: string) =>
+  useMutation({
+    mutationFn: async () => {
+      try {
+        await api.removeDeck(id);
+      } catch (e) {
+        if (!(e instanceof ApiError && e.code === 'deck_not_found')) throw e;
+      }
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: decksKey }),
+  });
+
+/** A deck to change: null while it loads. */
+export function useDeck(id: string) {
+  const query = useQuery({ queryKey: ['deck', id], queryFn: () => api.deck(id) });
+  const [editor, setEditor] = useState<DeckEditor | null>(null);
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  const { data } = query;
+  useEffect(() => {
+    if (!data) return;
+    if (editor?.deck.id === id) return editor.accept(data);
+    const save = async (version: number, content: DeckContent) => {
+      try {
+        const deck = await api.updateDeck(id, version, content);
+        // A read on its way would bring back the old version.
+        await queryClient.cancelQueries({ queryKey: ['deck', id] });
+        queryClient.setQueryData(['deck', id], deck);
+        return deck;
+      } catch (e) {
+        if (codeOf(e) === 'deck_changed') void queryClient.invalidateQueries({ queryKey: ['deck', id] });
+        throw e;
+      } finally {
+        void queryClient.invalidateQueries({ queryKey: decksKey });
+      }
+    };
+    setEditor(new DeckEditor(data, save, redraw));
+  }, [data, editor, id]);
+  return { editor: editor?.deck.id === id ? editor : null, query };
 }

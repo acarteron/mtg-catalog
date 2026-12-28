@@ -380,6 +380,179 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "500": { $ref: "#/components/responses/Error" }
+  /api/decks:
+    get:
+      operationId: listDecks
+      summary: The decks of the user, last changed first
+      security: [{ bearer: [] }]
+      responses:
+        "200":
+          description: Without their cards
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [decks]
+                properties:
+                  decks:
+                    type: array
+                    items: { $ref: "#/components/schemas/DeckSummary" }
+        "401": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createDeck
+      summary: Create a deck
+      description: Sending the same request again with the same key creates nothing more.
+      security: [{ bearer: [] }]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 8, maxLength: 100 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, format, cards]
+              properties:
+                name: { $ref: "#/components/schemas/DeckName" }
+                format: { $ref: "#/components/schemas/Format" }
+                cards: { $ref: "#/components/schemas/DeckEntries" }
+      responses:
+        "200":
+          description: The deck
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Deck" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /api/decks/import:
+    post:
+      operationId: importDeck
+      summary: Read a list of cards
+      description: |
+        Understands the format of MTG Arena and its variants: `4 Lightning Bolt (2X2) 117`, the edition
+        being optional, names in any language, headings such as Deck, Sideboard or Commander. Saves nothing.
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [text]
+              properties:
+                text: { type: string, maxLength: 60000 }
+                lang: { type: string, description: Language to prefer for the cards. English by default. }
+      responses:
+        "200":
+          description: What was found, and the lines that were not
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [cards, unknown]
+                properties:
+                  cards:
+                    type: array
+                    items: { $ref: "#/components/schemas/DeckCard" }
+                  unknown:
+                    type: array
+                    items: { type: string }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /api/decks/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: getDeck
+      summary: A deck with its cards, statistics and problems
+      security: [{ bearer: [] }]
+      responses:
+        "200":
+          description: The deck
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Deck" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: updateDeck
+      summary: Replace the content of a deck
+      description: |
+        `version` is that of the deck the change was made on. When the deck has changed since, the answer
+        is 409 and nothing is written. A deck that breaks the rules of its format is accepted: see `problems`.
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version, name, format, cards]
+              properties:
+                version: { type: integer }
+                name: { $ref: "#/components/schemas/DeckName" }
+                format: { $ref: "#/components/schemas/Format" }
+                cards: { $ref: "#/components/schemas/DeckEntries" }
+      responses:
+        "200":
+          description: The deck, in its next version
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Deck" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteDeck
+      summary: Remove a deck
+      security: [{ bearer: [] }]
+      responses:
+        "204": { description: Removed }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /api/decks/{id}/export:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: exportDeck
+      summary: The deck as a list for MTG Arena and other sites
+      security: [{ bearer: [] }]
+      responses:
+        "200":
+          description: The list
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [text]
+                properties:
+                  text: { type: string }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -417,7 +590,7 @@ components:
           properties:
             code:
               type: string
-              enum: [invalid_request, card_not_found, internal, unauthorized, invalid_credentials, registration_closed, invalid_invite, email_taken, rate_limited, item_not_found, variant_exists]
+              enum: [invalid_request, card_not_found, internal, unauthorized, invalid_credentials, registration_closed, invalid_invite, email_taken, rate_limited, item_not_found, variant_exists, deck_not_found, deck_changed]
             message: { type: string }
             existing_id: { type: string, description: With variant_exists only. }
     Session:
@@ -434,6 +607,99 @@ components:
           properties:
             id: { type: string }
             email: { type: string }
+    DeckName: { type: string, minLength: 1, maxLength: 100 }
+    Format:
+      type: string
+      description: Casual has no rules to check.
+      enum: [casual, standard, pioneer, modern, legacy, vintage, pauper, premodern, oldschool, commander, duel]
+    Board: { type: string, enum: [main, side, maybe, commander] }
+    DeckEntries:
+      type: array
+      maxItems: 1000
+      items:
+        type: object
+        additionalProperties: false
+        required: [scryfall_id, quantity, board]
+        properties:
+          scryfall_id: { type: string }
+          quantity: { type: integer, minimum: 1, maximum: 250 }
+          board: { $ref: "#/components/schemas/Board" }
+    DeckCard:
+      type: object
+      additionalProperties: false
+      required: [scryfall_id, quantity, board, card]
+      properties:
+        scryfall_id: { type: string }
+        quantity: { type: integer }
+        board: { $ref: "#/components/schemas/Board" }
+        card:
+          nullable: true
+          description: Null if Scryfall withdrew the card.
+          allOf: [{ $ref: "#/components/schemas/Card" }]
+    DeckSummary:
+      type: object
+      additionalProperties: false
+      required: [id, name, format, version, size, created_at, updated_at]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        format: { $ref: "#/components/schemas/Format" }
+        version: { type: integer }
+        size: { type: integer, description: Cards in the main deck and commanders. }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    Deck:
+      type: object
+      additionalProperties: false
+      required: [id, name, format, version, size, created_at, updated_at, cards, stats, problems]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        format: { $ref: "#/components/schemas/Format" }
+        version: { type: integer }
+        size: { type: integer, description: Cards in the main deck and commanders. }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        cards:
+          type: array
+          items: { $ref: "#/components/schemas/DeckCard" }
+        stats:
+          type: object
+          description: Of the main deck and the commanders, in copies.
+          additionalProperties: false
+          required: [curve, types, colors, total_eur_cents, estimated_copies, unpriced_copies]
+          properties:
+            curve:
+              type: array
+              minItems: 8
+              maxItems: 8
+              description: Cards other than lands by mana value, from 0 to 7 and more.
+              items: { type: integer }
+            types:
+              type: object
+              description: "By type: land, creature, planeswalker, battle, instant, sorcery, artifact, enchantment."
+              additionalProperties: { type: integer }
+            colors:
+              type: object
+              description: "By colour: W, U, B, R, G. A card of two colours counts twice."
+              additionalProperties: { type: integer }
+            total_eur_cents: { type: integer, format: int64 }
+            estimated_copies: { type: integer }
+            unpriced_copies: { type: integer }
+        problems:
+          type: array
+          description: The rules of the format that the deck breaks.
+          items:
+            type: object
+            additionalProperties: false
+            required: [code]
+            properties:
+              code:
+                type: string
+                enum: [too_few_cards, too_many_cards, sideboard_too_big, too_many_copies, not_legal, banned, unknown_card, unexpected_commander, no_commander, too_many_commanders, bad_commander, outside_colors]
+              scryfall_id: { type: string, description: The card concerned. }
+              count: { type: integer }
+              limit: { type: integer }
     Images:
       type: object
       additionalProperties: false
