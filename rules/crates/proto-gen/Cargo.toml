@@ -1,0 +1,9 @@
+[package]
+name = "mtg-proto-gen"
+description = "Generates crates/proto/src/gen. Run by proto/generate.sh."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+prost-build = "0.14"

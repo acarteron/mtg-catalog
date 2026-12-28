@@ -148,6 +148,7 @@ Une carte cachee garde un identifiant opaque, renouvele a chaque melange, pour q
 
 - Processus Rust separe. Le serveur Go garde comptes, decks, salles et connexions.
 - Chaque salle a un mode, `sandbox` ou `rules`, portes tous deux par ce service. Go transmet les commandes sans les interpreter, tient le journal et envoie a chacun sa vue.
+- Fait en phase 7 pour la sandbox: le service ne garde aucun etat. Go envoie l'etat, la commande et 32 octets d'alea neufs; il recoit le nouvel etat et ce que chacun peut voir. L'alea n'entre pas dans l'etat, il n'est que dans le journal.
 - Protobuf, en plus des messages de la phase 7: `DecisionRequest`, `DecisionResponse`, `PlayerView`.
 - Persistance: profil de regles + graine + decks + suite des decisions + version du moteur et des cartes. Rejouer redonne exactement la partie; des instantanes evitent de tout rejouer.
 - Une partie commencee finit avec la version du moteur et des cartes qui l'a ouverte. Sinon le rejeu diverge.

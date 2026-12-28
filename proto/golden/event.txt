@@ -1,0 +1,8 @@
+event {
+  game_id: "g" seq: 8 event_id: "g-8" ts_ms: 1798000000000 actor: 1 client_cmd_id: "c-1"
+  happened { kind: KIND_MOVE motions { owner: 1 from: ZONE_HAND to: ZONE_BATTLEFIELD from_id: 9 to_id: 12 } }
+  gone: 9
+  objects { id: 12 owner: 1 controller: 1 zone: ZONE_BATTLEFIELD card { scryfall_id: "s" name: "Forêt" } tapped: true x: 500 y: 1000 }
+  zones { zone: ZONE_BATTLEFIELD count: 2 ids: 5 ids: 12 }
+  zones { seat: 1 zone: ZONE_HAND }
+}

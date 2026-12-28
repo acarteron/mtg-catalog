@@ -1,0 +1,12 @@
+[package]
+name = "mtg-table"
+description = "State of a game: objects, zones, players, actions of the sandbox, and what each player may see. Pure and deterministic."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+mtg-proto = { path = "../proto" }
+rand_chacha = "0.10"
+serde.workspace = true
+serde_json.workspace = true

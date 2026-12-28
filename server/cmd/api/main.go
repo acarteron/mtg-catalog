@@ -20,6 +20,7 @@ import (
 	"github.com/acarteron/mtg/server/internal/config"
 	"github.com/acarteron/mtg/server/internal/db"
 	"github.com/acarteron/mtg/server/internal/decks"
+	"github.com/acarteron/mtg/server/internal/games"
 	"github.com/acarteron/mtg/server/internal/scryfall"
 	"go.mongodb.org/mongo-driver/v2/mongo/readpref"
 )
@@ -124,13 +125,22 @@ func serve(ctx context.Context, cfg config.Config, ln net.Listener) error {
 	accounts := auth.New(auth.NewStore(client.Database(cfg.MongoDB)), auth.Options{
 		Secret: cfg.JWTSecret, InviteCode: cfg.InviteCode, TokenLife: tokenLife, Now: time.Now,
 	})
+	deckbox := decks.Service{Store: decks.NewStore(client.Database(cfg.MongoDB)), Cards: catalog, Now: time.Now}
+	engine := games.NewEngine(cfg.EngineSocket)
+	defer engine.Close()
+	rooms := &games.Service{
+		Store: games.NewStore(client.Database(cfg.MongoDB)), Engine: engine, Decks: deckbox, Releases: store,
+		Now: time.Now, PingEvery: 15 * time.Second, IdleAfter: 5 * time.Minute,
+	}
+	// Before the Mongo client closes: the games under way are saved.
+	defer rooms.Close()
 	ping := func(ctx context.Context) error { return client.Ping(ctx, readpref.Primary()) }
 	srv := &http.Server{Handler: api.NewHandler(api.Deps{
 		Ping: ping, Catalog: catalog, Auth: accounts, Origins: cfg.Origins,
 		Collection: collection.Service{
 			Store: collection.NewStore(client.Database(cfg.MongoDB)), Cards: catalog, Now: time.Now,
 		},
-		Decks: decks.Service{Store: decks.NewStore(client.Database(cfg.MongoDB)), Cards: catalog, Now: time.Now},
+		Decks: deckbox, Games: rooms,
 	}), ReadHeaderTimeout: 5 * time.Second}
 	failed := make(chan error, 1)
 	go func() { failed <- srv.Serve(ln) }()

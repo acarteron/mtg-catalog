@@ -16,6 +16,7 @@ import (
 	"github.com/acarteron/mtg/server/internal/cards"
 	"github.com/acarteron/mtg/server/internal/collection"
 	"github.com/acarteron/mtg/server/internal/decks"
+	"github.com/acarteron/mtg/server/internal/games"
 )
 
 type Catalog interface {
@@ -236,11 +237,23 @@ func readLimit(w http.ResponseWriter, r *http.Request, def, most int) (int, bool
 // fail answers with the error, and keeps the details of an unexpected one in the log.
 func fail(w http.ResponseWriter, r *http.Request, err error) {
 	var exists collection.VariantExistsError
+	var refused games.NotAllowedError
 	switch {
 	case errors.As(err, &exists):
 		writeJSON(w, http.StatusConflict, map[string]any{"error": map[string]string{
 			"code": "variant_exists", "message": err.Error(), "existing_id": exists.ID,
 		}})
+	case errors.As(err, &refused):
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": map[string]any{
+			"code": "cards_not_allowed", "message": err.Error(), "cards": refused.Cards,
+		}})
+	case errors.Is(err, games.ErrNotFound):
+		writeError(w, http.StatusNotFound, "game_not_found", err.Error())
+	case errors.Is(err, games.ErrFull):
+		writeError(w, http.StatusConflict, "game_full", err.Error())
+	case errors.Is(err, games.ErrEngine):
+		log.Printf("%s %s: %v", r.Method, r.URL.Path, err)
+		writeError(w, http.StatusServiceUnavailable, "engine_unavailable", "the game engine does not answer")
 	case errors.Is(err, decks.ErrChanged):
 		writeError(w, http.StatusConflict, "deck_changed", err.Error())
 	case errors.Is(err, decks.ErrNotFound):
@@ -257,7 +270,8 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, http.StatusConflict, "email_taken", err.Error())
 	case errors.Is(err, auth.ErrCredentials):
 		writeError(w, http.StatusUnauthorized, "invalid_credentials", err.Error())
-	case errors.Is(err, cards.ErrInvalid), errors.Is(err, auth.ErrInvalid), errors.Is(err, collection.ErrInvalid), errors.Is(err, decks.ErrInvalid):
+	case errors.Is(err, cards.ErrInvalid), errors.Is(err, auth.ErrInvalid), errors.Is(err, collection.ErrInvalid), errors.Is(err, decks.ErrInvalid),
+		errors.Is(err, games.ErrInvalid):
 		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
 	default:
 		log.Printf("%s %s: %v", r.Method, r.URL.Path, err)

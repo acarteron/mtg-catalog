@@ -42,6 +42,8 @@ func TestEnsureIndexes_CreatesExpectedIndexes(t *testing.T) {
 	assertIndexExists(t, ctx, database, "game_events", "uniq_game_command")
 	assertIndexExists(t, ctx, database, "game_snapshots", "game_seq_desc")
 	assertIndexExists(t, ctx, database, "games", "player_updated")
+	assertIndexExists(t, ctx, database, "games", "uniq_code")
+	assertIndexExists(t, ctx, database, "games", "uniq_creator_create_key")
 }
 
 func TestEnsureIndexes_UniqueConstraints(t *testing.T) {

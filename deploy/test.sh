@@ -1,20 +1,28 @@
 #!/bin/sh
-# Integration tests that need Docker: Go tests on a real Mongo, then backup and restore.
+# Integration tests that need Docker: Go tests on a real Mongo and a real game engine, then backup and restore.
 # Everything runs in throwaway containers; the real stack and its data are not touched.
 set -eu
 cd "$(dirname "$0")"
 name="mtg-test-$$"
 backups=$(mktemp -d)
+engine=$(mktemp -d)
 cleanup() {
   # The files belong to the container's root.
   docker exec "$name" sh -c 'rm -rf /backups/* /backups/.partial' >/dev/null 2>&1 || true
   docker rm -f -v "$name" >/dev/null 2>&1 || true
-  rm -rf "$backups"
+  docker rm "$name-engine" >/dev/null 2>&1 || true
+  rm -rf "$backups" "$engine"
 }
 trap cleanup EXIT
 trap 'exit 1' INT TERM
 
-docker run -d --name "$name" -p 127.0.0.1::27017 -e MONGO_URI=mongodb://127.0.0.1:27017 -e MONGO_DB=src \
+echo "== game engine image"
+docker build -q -t mtg-test-engine ../rules >/dev/null
+docker create --name "$name-engine" mtg-test-engine >/dev/null
+docker cp -q "$name-engine:/engine" "$engine/engine"
+
+# Many databases are created: Mongo opens more files than the usual limit.
+docker run -d --name "$name" --ulimit nofile=64000:64000 -p 127.0.0.1::27017 -e MONGO_URI=mongodb://127.0.0.1:27017 -e MONGO_DB=src \
   -v "$PWD/scripts:/scripts:ro" -v "$backups:/backups" mongo:8 >/dev/null
 js() { docker exec "$name" mongosh --quiet "$1" --eval "$2"; }
 i=0
@@ -26,7 +34,7 @@ done
 port=$(docker port "$name" 27017/tcp | head -n1 | sed 's/.*://')
 
 echo "== go integration tests"
-(cd ../server && MONGO_URI="mongodb://127.0.0.1:$port" go test -count=1 -tags=integration ./...)
+(cd ../server && MONGO_URI="mongodb://127.0.0.1:$port" ENGINE_BIN="$engine/engine" go test -count=1 -tags=integration ./...)
 
 echo "== backup and restore"
 fail() { echo "FAIL: $1" >&2; exit 1; }

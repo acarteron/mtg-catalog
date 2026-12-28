@@ -292,6 +292,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/games": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The games of the user, last used first */
+        get: operations["listGames"];
+        put?: never;
+        /**
+         * Create a game and wait for the other player
+         * @description The deck is copied: later changes do not touch the game. A deck with cards that were not released
+         *     yet in the rules version is refused with cards_not_allowed. The same request sent again with the
+         *     same key creates nothing more.
+         */
+        post: operations["createGame"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/games/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take the last seat of a game, which starts it
+         * @description Joining again a game one is in returns it.
+         */
+        post: operations["joinGame"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/games/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The versions of the rules a game can use */
+        get: operations["listProfiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/games/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** A game of the user */
+        get: operations["getGame"];
+        put?: never;
+        post?: never;
+        /** Remove a game nobody joined yet */
+        delete: operations["cancelGame"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/games/{id}/socket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Play
+         * @description A WebSocket. Each binary frame is a message of proto/mtg/game/v1/game.proto: ClientMessage from the
+         *     client, ServerMessage from the server. The client says Hello first.
+         */
+        get: operations["connectGame"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -302,10 +405,12 @@ export interface components {
         Error: {
             error: {
                 /** @enum {string} */
-                code: "invalid_request" | "card_not_found" | "internal" | "unauthorized" | "invalid_credentials" | "registration_closed" | "invalid_invite" | "email_taken" | "rate_limited" | "item_not_found" | "variant_exists" | "deck_not_found" | "deck_changed";
+                code: "invalid_request" | "card_not_found" | "internal" | "unauthorized" | "invalid_credentials" | "registration_closed" | "invalid_invite" | "email_taken" | "rate_limited" | "item_not_found" | "variant_exists" | "deck_not_found" | "deck_changed" | "game_not_found" | "game_full" | "cards_not_allowed" | "engine_unavailable";
                 message: string;
                 /** @description With variant_exists only. */
                 existing_id?: string;
+                /** @description Names of the cards refused, with cards_not_allowed only. */
+                cards?: string[];
             };
         };
         Session: {
@@ -317,6 +422,41 @@ export interface components {
                 id: string;
                 email: string;
             };
+        };
+        Game: {
+            id: string;
+            /** @description To give to the other player. */
+            code: string;
+            /** @enum {string} */
+            mode: "sandbox";
+            rules_profile: string;
+            /** @enum {string} */
+            status: "waiting" | "active" | "finished";
+            /** @description Of the user. */
+            seat: number;
+            /** @description Seat of the winner, 0 for none. */
+            winner: number;
+            players: {
+                seat: number;
+                name: string;
+            }[];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        RulesProfile: {
+            id: string;
+            name: string;
+            /**
+             * Format: date
+             * @description Last day of the card pool. Null for every card.
+             */
+            released_at: string | null;
+            /** @enum {string} */
+            mulligan: "london" | "vancouver" | "paris" | "first";
+            /** @description Rules that differ from today, to recall to the players. */
+            notes: ("no_stack" | "damage_on_stack" | "mana_burn" | "legend_first" | "legend_all" | "damage_order")[];
         };
         DeckName: string;
         /**
@@ -1110,6 +1250,201 @@ export interface operations {
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
             500: components["responses"]["Error"];
+        };
+    };
+    listGames: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Found */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        games: components["schemas"]["Game"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    createGame: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Shown to the other player. */
+                    name: string;
+                    deck_id: string;
+                    /**
+                     * @description See /api/games/profiles
+                     * @example current
+                     */
+                    rules_profile: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The game */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Game"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    joinGame: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @example K7PQ2M */
+                    code: string;
+                    /** @description Shown to the other player. */
+                    name: string;
+                    deck_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The game */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Game"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listProfiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Found */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        profiles: components["schemas"]["RulesProfile"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    getGame: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The game */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Game"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    cancelGame: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    connectGame: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The connection becomes a WebSocket */
+            101: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
 }

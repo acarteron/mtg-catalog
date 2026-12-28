@@ -1,6 +1,6 @@
 # Deploy
 
-Docker Compose deployment for the MTG app: Caddy (web app and HTTPS), API, Mongo and a daily backup.
+Docker Compose deployment for the MTG app: Caddy (web app and HTTPS), API, game engine, Mongo and a daily backup.
 
 ## First start
 
@@ -56,10 +56,14 @@ To import now, for instance when a set comes out:
 docker compose exec api /api sync
 ```
 
+## Game engine
+
+The `engine` service decides what happens in a game. It has no network and keeps nothing: the API gives it the state each time, through a socket on the `engine_socket` volume. Restarting it loses nothing; without it, only the games stop. Restarting the API cuts the games for a moment, then the clients connect again by themselves.
+
 ## Tests
 
 - `./smoke.sh`: starts the stack and checks `/healthz`, directly and through Caddy, and the web app. Without a `.env` it uses a secret for that run only.
-- `./test.sh`: Go integration tests, then backup and restore, in throwaway containers. It does not touch the stack or its data.
+- `./test.sh`: builds the engine, then Go integration tests, backup and restore, in throwaway containers. It does not touch the stack or its data.
 
 ## Backups
 

@@ -1,0 +1,5 @@
+{
+    "name": "Mtg.Editor",
+    "references": ["Mtg.Table"],
+    "includePlatforms": ["Editor"]
+}

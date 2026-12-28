@@ -1,15 +1,18 @@
 # Server (Go)
 
-Backend API, and later the realtime server, for the MTG app.
+Backend API and realtime game server for the MTG app.
 
 ## Status
 
 Phase 2 done: configuration, Mongo connection, indexes at startup, `/healthz`, normalization rules. Phase 3 done: weekly card import from Scryfall, accounts, cards (resolve, search, printings) and the collection. All routes but the accounts need a token. The HTTP contract is `openapi.yaml`: change it first, the tests check every response against it.
 
+Phase 7: games. `internal/games` keeps the rooms, the order of the commands and the journal; the Rust engine decides (`rules/crates/service`). `internal/gameclient` is the smallest client, for the tests.
+
 ## Commands
 
 - Unit tests: `go test ./...`
-- Integration tests: `../deploy/test.sh` (starts a throwaway Mongo), or `MONGO_URI=... go test -tags=integration ./...`
+- Integration tests: `../deploy/test.sh` (starts a throwaway Mongo and builds the engine), or `MONGO_URI=... ENGINE_BIN=... go test -tags=integration ./...`
+- A player to try a client alone: `PASSWORD=... go run ./cmd/opponent -url https://localhost -email SECOND_ACCOUNT -code CODE`
 - Import check on a real file: add `BULK_FILE=/path/to/cards.jsonl.gz` and `-run RealFile ./internal/cards`
 
 ## Settings
@@ -23,4 +26,5 @@ Phase 2 done: configuration, Mongo connection, indexes at startup, `/healthz`, n
 | `MONGO_URI` | `mongodb://localhost:27017` |
 | `MONGO_DB` | `mtg` |
 | `CARDS_SYNC_DAYS` | `7` |
+| `ENGINE_SOCKET` | none; the socket of the game engine, no game without it |
 | `SCRYFALL_USER_AGENT` | `mtg-catalog/0.1`, the application name Scryfall asks for |

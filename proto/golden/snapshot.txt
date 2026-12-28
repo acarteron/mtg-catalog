@@ -1,0 +1,16 @@
+snapshot {
+  game_id: "g" seq: 7 you: 1
+  view {
+    rules_profile: "9e" mulligan: MULLIGAN_PARIS
+    players { seat: 1 name: "Zoé" life: -3 counters { key: "poison" value: 2 } mulligans: 1 kept: true }
+    players { seat: 2 name: "Bob" life: 20 kept: true }
+    zones { zone: ZONE_BATTLEFIELD count: 1 ids: 5 }
+    zones { seat: 1 zone: ZONE_HAND count: 1 ids: 9 }
+    zones { seat: 2 zone: ZONE_HAND count: 3 ids: 0 ids: 11 }
+    objects { id: 5 owner: 2 controller: 1 zone: ZONE_BATTLEFIELD face_down: true counters { key: "+1/+1" value: 1 } x: 250 y: 300 }
+    objects { id: 9 owner: 1 controller: 1 zone: ZONE_HAND card { scryfall_id: "s" name: "Forêt" type_line: "Basic Land Forest" image: "https://cards.scryfall.io/x.jpg" } }
+    objects { id: 11 owner: 2 controller: 2 zone: ZONE_HAND card { scryfall_id: "t" name: "Shock" } }
+    turn { number: 3 active: 2 phase: PHASE_MAIN_1 }
+    outcome { }
+  }
+}

@@ -1,0 +1,6 @@
+<!-- Read and written by reflection: the build must not strip them. -->
+<linker>
+    <assembly fullname="Mtg.Core" preserve="all" />
+    <assembly fullname="Google.Protobuf" preserve="all" />
+    <assembly fullname="Newtonsoft.Json" preserve="all" />
+</linker>

@@ -1,0 +1,15 @@
+<!-- Only checks that Assets/Table compiles. The reference assemblies are those of Unity 2021.3, the
+     latest published on NuGet: the code sticks to what Unity 6 still has. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Assets/Table/**/*.cs" />
+    <ProjectReference Include="../Core/Core.csproj" />
+    <PackageReference Include="UnityEngine.Modules" Version="2021.3.33" IncludeAssets="compile" />
+  </ItemGroup>
+</Project>
