@@ -62,6 +62,14 @@ Pour un essai local sur telephone, sans rien acheter: voir "Local network" dans 
 - [ ] Decider de l'acces des telephones: reseau prive (Tailscale) ou nom de domaine public.
 - [ ] Avec un domaine: le choisir et le mettre dans `SITE_ADDRESS`. Les telephones ne reconnaissent pas le certificat local de `localhost`.
 
+## Avant d'essayer le jeu (phase 7)
+
+- [ ] Liberer de la place: Unity demande environ 9 Go, 13 Go avec Android, plus 6 Go environ pendant l'installation. Il en restait 15 le 2026-12-29.
+- [ ] Installer Unity Hub, se connecter avec un compte Unity (licence Personal, gratuite sous conditions de revenus: https://unity.com/products/unity-personal) et installer la version 6000.3.31f1. Cocher "Android Build Support" pour la tablette.
+- [ ] Redeployer le serveur (`deploy/smoke.sh`): il lui faut le nouveau service `engine`.
+- [ ] Creer un second compte pour l'adversaire automatique, puis suivre `game/README.md`.
+- [ ] Noter ce qui ne va pas a l'ecran, et le resultat du "Test de fluidite" sur la tablette.
+
 ## Utile des maintenant, sans bloquer
 
 - [ ] Reunir une trentaine de vraies cartes pour l'essai de lecture par photo: recentes, foil, francaises, anciennes sans numero imprime.

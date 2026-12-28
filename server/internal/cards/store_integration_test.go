@@ -197,3 +197,21 @@ func TestStore_CardsNamed(t *testing.T) {
 		t.Fatalf("got %+v, %v", found, err)
 	}
 }
+
+func TestStore_FirstReleasesOnPaper(t *testing.T) {
+	ctx := context.Background()
+	store := cards.NewStore(testDatabase(t, "mtg_test_releases"))
+	printed := func(id, oracle, day string, digital bool) cards.Card {
+		return cards.Card{ScryfallID: id, OracleID: oracle, ReleasedAt: day, Digital: digital}
+	}
+	if err := store.UpsertCards(ctx, []cards.Card{
+		printed("1", "elves", "2025-01-01", false), printed("2", "elves", "1993-08-05", false), printed("3", "elves", "1990-01-01", true),
+		printed("4", "arena", "2020-01-01", true), printed("5", "other", "2000-01-01", false),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.FirstReleases(ctx, []string{"elves", "arena", "none"})
+	if err != nil || len(got) != 1 || got["elves"] != "1993-08-05" {
+		t.Errorf("got %v, %v", got, err)
+	}
+}

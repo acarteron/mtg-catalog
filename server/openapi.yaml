@@ -553,6 +553,158 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "500": { $ref: "#/components/responses/Error" }
+  /api/games:
+    get:
+      operationId: listGames
+      summary: The games of the user, last used first
+      security: [{ bearer: [] }]
+      responses:
+        "200":
+          description: Found
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [games]
+                properties:
+                  games:
+                    type: array
+                    items: { $ref: "#/components/schemas/Game" }
+        "401": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createGame
+      summary: Create a game and wait for the other player
+      security: [{ bearer: [] }]
+      description: |
+        The deck is copied: later changes do not touch the game. A deck with cards that were not released
+        yet in the rules version is refused with cards_not_allowed. The same request sent again with the
+        same key creates nothing more.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 8, maxLength: 100 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, deck_id, rules_profile]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 30, description: Shown to the other player. }
+                deck_id: { type: string }
+                rules_profile: { type: string, description: See /api/games/profiles, example: current }
+      responses:
+        "200":
+          description: The game
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Game" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /api/games/join:
+    post:
+      operationId: joinGame
+      summary: Take the last seat of a game, which starts it
+      security: [{ bearer: [] }]
+      description: Joining again a game one is in returns it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code, name, deck_id]
+              properties:
+                code: { type: string, minLength: 1, maxLength: 20, example: K7PQ2M }
+                name: { type: string, minLength: 1, maxLength: 30, description: Shown to the other player. }
+                deck_id: { type: string }
+      responses:
+        "200":
+          description: The game
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Game" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/games/profiles:
+    get:
+      operationId: listProfiles
+      summary: The versions of the rules a game can use
+      security: [{ bearer: [] }]
+      responses:
+        "200":
+          description: Found
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [profiles]
+                properties:
+                  profiles:
+                    type: array
+                    items: { $ref: "#/components/schemas/RulesProfile" }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/games/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: getGame
+      summary: A game of the user
+      security: [{ bearer: [] }]
+      responses:
+        "200":
+          description: The game
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Game" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: cancelGame
+      summary: Remove a game nobody joined yet
+      security: [{ bearer: [] }]
+      responses:
+        "204": { description: Removed }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /api/games/{id}/socket:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: connectGame
+      summary: Play
+      security: [{ bearer: [] }]
+      description: |
+        A WebSocket. Each binary frame is a message of proto/mtg/game/v1/game.proto: ClientMessage from the
+        client, ServerMessage from the server. The client says Hello first.
+      responses:
+        "101": { description: The connection becomes a WebSocket }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -590,9 +742,10 @@ components:
           properties:
             code:
               type: string
-              enum: [invalid_request, card_not_found, internal, unauthorized, invalid_credentials, registration_closed, invalid_invite, email_taken, rate_limited, item_not_found, variant_exists, deck_not_found, deck_changed]
+              enum: [invalid_request, card_not_found, internal, unauthorized, invalid_credentials, registration_closed, invalid_invite, email_taken, rate_limited, item_not_found, variant_exists, deck_not_found, deck_changed, game_not_found, game_full, cards_not_allowed, engine_unavailable]
             message: { type: string }
             existing_id: { type: string, description: With variant_exists only. }
+            cards: { type: array, items: { type: string }, description: "Names of the cards refused, with cards_not_allowed only." }
     Session:
       type: object
       additionalProperties: false
@@ -607,6 +760,42 @@ components:
           properties:
             id: { type: string }
             email: { type: string }
+    Game:
+      type: object
+      additionalProperties: false
+      required: [id, code, mode, rules_profile, status, seat, winner, players, created_at, updated_at]
+      properties:
+        id: { type: string }
+        code: { type: string, description: To give to the other player. }
+        mode: { type: string, enum: [sandbox] }
+        rules_profile: { type: string }
+        status: { type: string, enum: [waiting, active, finished] }
+        seat: { type: integer, description: Of the user. }
+        winner: { type: integer, description: "Seat of the winner, 0 for none." }
+        players:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [seat, name]
+            properties:
+              seat: { type: integer }
+              name: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    RulesProfile:
+      type: object
+      additionalProperties: false
+      required: [id, name, released_at, mulligan, notes]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        released_at: { type: string, format: date, nullable: true, description: Last day of the card pool. Null for every card. }
+        mulligan: { type: string, enum: [london, vancouver, paris, first] }
+        notes:
+          type: array
+          description: Rules that differ from today, to recall to the players.
+          items: { type: string, enum: [no_stack, damage_on_stack, mana_burn, legend_first, legend_all, damage_order] }
     DeckName: { type: string, minLength: 1, maxLength: 100 }
     Format:
       type: string

@@ -96,6 +96,15 @@ func EnsureIndexes(ctx context.Context, database *mongo.Database) error {
 			Keys:    bson.D{{Key: "players.user_id", Value: 1}, {Key: "updated_at", Value: -1}},
 			Options: options.Index().SetName("player_updated"),
 		},
+		{
+			Keys:    bson.D{{Key: "code", Value: 1}},
+			Options: options.Index().SetUnique(true).SetName("uniq_code"),
+		},
+		{
+			// A creation sent twice makes one game.
+			Keys:    bson.D{{Key: "creator", Value: 1}, {Key: "create_key", Value: 1}},
+			Options: options.Index().SetUnique(true).SetName("uniq_creator_create_key"),
+		},
 	}); err != nil {
 		return err
 	}

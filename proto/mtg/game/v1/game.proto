@@ -1,0 +1,430 @@
+// What the game client and the server say to each other, one message per WebSocket binary frame.
+//
+// Seats are numbered from 1; 0 means nobody. A field that hides something from its reader is left
+// out: a card without `card` is one the reader may not identify.
+syntax = "proto3";
+
+package mtg.game.v1;
+
+option csharp_namespace = "Mtg.Protocol";
+option go_package = "github.com/acarteron/mtg/server/internal/gamepb";
+
+message ClientMessage {
+  oneof kind {
+    Hello hello = 1;
+    Command command = 2;
+  }
+}
+
+message ServerMessage {
+  oneof kind {
+    Snapshot snapshot = 1;
+    Event event = 2;
+    Ack ack = 3;
+    Error error = 4;
+    Presence presence = 5;
+  }
+}
+
+// First message of a connection. The answer is the events after last_seq when the server still has
+// them, otherwise a snapshot.
+message Hello {
+  // Last event applied by the client. 0: it has nothing, send a snapshot.
+  uint64 last_seq = 1;
+}
+
+message Snapshot {
+  string game_id = 1;
+  uint64 seq = 2;
+  // Seat of the reader.
+  uint32 you = 3;
+  View view = 4;
+}
+
+// One accepted command, as its reader may see it. Every player gets every seq, without holes.
+message Event {
+  string game_id = 1;
+  uint64 seq = 2;
+  string event_id = 3;
+  int64 ts_ms = 4;
+  uint32 actor = 5;
+  // Only for the player who sent the command.
+  string client_cmd_id = 6;
+
+  // What to tell and to animate. The new state is entirely in the fields below.
+  Happened happened = 7;
+
+  // Applied in this order: objects that are gone, then the ones to add or replace, by id.
+  repeated uint32 gone = 8;
+  repeated Object objects = 9;
+  repeated ZoneView zones = 10;
+  repeated Player players = 11;
+  Turn turn = 12;
+  Outcome outcome = 13;
+}
+
+message Ack {
+  string client_cmd_id = 1;
+  uint64 seq = 2;
+}
+
+message Error {
+  // Empty when the error is not about a command.
+  string client_cmd_id = 1;
+  ErrorCode code = 2;
+  // For developers, in English.
+  string message = 3;
+}
+
+enum ErrorCode {
+  ERROR_CODE_UNSPECIFIED = 0;
+  ERROR_CODE_MALFORMED = 1;
+  // No such object, or not one the player can see.
+  ERROR_CODE_UNKNOWN_OBJECT = 2;
+  ERROR_CODE_NOT_YOURS = 3;
+  ERROR_CODE_ILLEGAL = 4;
+  ERROR_CODE_GAME_OVER = 5;
+  // The command was not applied and can be sent again with the same client_cmd_id.
+  ERROR_CODE_UNAVAILABLE = 6;
+}
+
+message Presence {
+  repeated uint32 connected = 1;
+}
+
+// ---- state ----
+
+message View {
+  // Rules version chosen at the creation of the game.
+  string rules_profile = 1;
+  Mulligan mulligan = 2;
+  repeated Player players = 3;
+  repeated ZoneView zones = 4;
+  repeated Object objects = 5;
+  Turn turn = 6;
+  Outcome outcome = 7;
+}
+
+enum Mulligan {
+  MULLIGAN_UNSPECIFIED = 0;
+  // Seven new cards, then one card under the library per mulligan taken.
+  MULLIGAN_LONDON = 1;
+  // One card less each time, then look at the top card.
+  MULLIGAN_VANCOUVER = 2;
+  // One card less each time.
+  MULLIGAN_PARIS = 3;
+  // Seven new cards, once, for a hand with no land or only lands.
+  MULLIGAN_FIRST = 4;
+}
+
+message Player {
+  uint32 seat = 1;
+  string name = 2;
+  sint32 life = 3;
+  map<string, int32> counters = 4;
+  uint32 mulligans = 5;
+  bool kept = 6;
+  bool conceded = 7;
+}
+
+enum Zone {
+  ZONE_UNSPECIFIED = 0;
+  ZONE_LIBRARY = 1;
+  ZONE_HAND = 2;
+  ZONE_BATTLEFIELD = 3;
+  ZONE_GRAVEYARD = 4;
+  ZONE_EXILE = 5;
+  ZONE_COMMAND = 6;
+  ZONE_STACK = 7;
+  ZONE_SIDEBOARD = 8;
+}
+
+message ZoneView {
+  // Owner of the zone. 0 for the battlefield and the stack, which are shared.
+  uint32 seat = 1;
+  Zone zone = 2;
+  uint32 count = 3;
+  // From the top, or from the oldest. 0 stands for a card the reader does not see; the ones at the
+  // end are left out.
+  repeated uint32 ids = 4;
+}
+
+message Object {
+  // Changes each time the card changes zone and each time a library is shuffled.
+  uint32 id = 1;
+  uint32 owner = 2;
+  uint32 controller = 3;
+  Zone zone = 4;
+  Card card = 5;
+  bool tapped = 6;
+  bool face_down = 7;
+  // Shows its back face.
+  bool turned = 8;
+  map<string, int32> counters = 9;
+  // Place on the battlefield as its controller sees it: x from 0 on the left to 1000, y from 0 in the
+  // middle of the table to 1000 nearest to them.
+  uint32 x = 10;
+  uint32 y = 11;
+  uint32 attached_to = 12;
+  bool token = 13;
+  uint32 damage = 14;
+  // Seat attacked, 0 when not attacking.
+  uint32 attacking = 15;
+  // Object blocked, 0 when not blocking.
+  uint32 blocking = 16;
+}
+
+message Card {
+  string scryfall_id = 1;
+  // As written on the card.
+  string name = 2;
+  string type_line = 3;
+  string mana_cost = 4;
+  string power = 5;
+  string toughness = 6;
+  string image = 7;
+  string back_image = 8;
+}
+
+enum Phase {
+  PHASE_UNSPECIFIED = 0;
+  PHASE_UNTAP = 1;
+  PHASE_UPKEEP = 2;
+  PHASE_DRAW = 3;
+  PHASE_MAIN_1 = 4;
+  PHASE_ATTACKERS = 5;
+  PHASE_BLOCKERS = 6;
+  PHASE_DAMAGE = 7;
+  PHASE_MAIN_2 = 8;
+  PHASE_END = 9;
+}
+
+message Turn {
+  uint32 number = 1;
+  uint32 active = 2;
+  Phase phase = 3;
+}
+
+message Outcome {
+  bool finished = 1;
+  uint32 winner = 2;
+}
+
+// ---- commands ----
+
+// A player acts on what they own or control. Nothing here enforces the rules of the game.
+message Command {
+  // Chosen by the client, 1 to 64 characters. The same one sent again is applied once.
+  string client_cmd_id = 1;
+  oneof action {
+    Draw draw = 2;
+    Move move = 3;
+    MoveTop move_top = 4;
+    Shuffle shuffle = 5;
+    Tap tap = 6;
+    UntapAll untap_all = 7;
+    Place place = 8;
+    AddCounters add_counters = 9;
+    ChangeLife change_life = 10;
+    TurnOver turn_over = 11;
+    Attach attach = 12;
+    CreateToken create_token = 13;
+    Copy copy = 14;
+    GiveControl give_control = 15;
+    Look look = 16;
+    Reveal reveal = 17;
+    Conceal conceal = 18;
+    DiscardRandom discard_random = 19;
+    TakeMulligan take_mulligan = 20;
+    Keep keep = 21;
+    Roll roll = 22;
+    Chat chat = 23;
+    SetPhase set_phase = 24;
+    EndTurn end_turn = 25;
+    Pass pass = 26;
+    DeclareAttackers declare_attackers = 27;
+    DeclareBlockers declare_blockers = 28;
+    MarkDamage mark_damage = 29;
+    Concede concede = 30;
+  }
+}
+
+message Draw { uint32 count = 1; }
+
+// Moves objects to another zone, always that of their owner. In a library the first one ends
+// nearest the top.
+message Move {
+  repeated uint32 ids = 1;
+  Zone to = 2;
+  // Under the library rather than on top.
+  bool bottom = 3;
+  // To the battlefield, the stack or exile only.
+  bool face_down = 4;
+  bool tapped = 5;
+  uint32 x = 6;
+  uint32 y = 7;
+}
+
+// Moves the first cards of one's library without looking at them.
+message MoveTop {
+  uint32 count = 1;
+  Zone to = 2;
+  bool face_down = 3;
+}
+
+message Shuffle {}
+message Tap {
+  repeated uint32 ids = 1;
+  bool tapped = 2;
+}
+message UntapAll {}
+message Place {
+  uint32 id = 1;
+  uint32 x = 2;
+  uint32 y = 3;
+}
+
+message AddCounters {
+  // 0: on oneself.
+  uint32 id = 1;
+  // Such as "+1/+1", "loyalty" or "poison".
+  string kind = 2;
+  sint32 delta = 3;
+}
+
+message ChangeLife { sint32 delta = 1; }
+
+message TurnOver {
+  uint32 id = 1;
+  bool face_down = 2;
+  // Shows the back face of a double-faced card.
+  bool turned = 3;
+}
+
+message Attach {
+  uint32 id = 1;
+  // 0: detach.
+  uint32 to = 2;
+}
+
+message CreateToken {
+  string name = 1;
+  string type_line = 2;
+  string power = 3;
+  string toughness = 4;
+  uint32 count = 5;
+  uint32 x = 6;
+  uint32 y = 7;
+}
+
+// Makes a token that is a copy of an object the player can identify.
+message Copy { uint32 id = 1; }
+
+message GiveControl {
+  uint32 id = 1;
+  uint32 seat = 2;
+}
+
+// Looks at the first cards of one's library. 0: at all of it.
+message Look { uint32 count = 1; }
+
+// Shows cards of one's hand or library to everyone.
+message Reveal { repeated uint32 ids = 1; }
+
+// Ends Look and Reveal.
+message Conceal {}
+
+message DiscardRandom { uint32 count = 1; }
+
+message TakeMulligan {}
+// Ends the mulligans. With the London mulligan, `bottom` names one card per mulligan taken.
+message Keep { repeated uint32 bottom = 1; }
+
+// A coin has two sides.
+message Roll {
+  uint32 sides = 1;
+  uint32 count = 2;
+}
+
+message Chat { string text = 1; }
+
+// By the active player.
+message SetPhase { Phase phase = 1; }
+message EndTurn {}
+// "Go on, I do nothing."
+message Pass {}
+
+// Replaces the attackers of the player. An empty list calls them back.
+message DeclareAttackers { repeated Attacker attackers = 1; }
+message Attacker {
+  uint32 id = 1;
+  uint32 seat = 2;
+}
+message DeclareBlockers { repeated Blocker blockers = 1; }
+message Blocker {
+  uint32 id = 1;
+  uint32 attacker = 2;
+}
+
+// Damage marked on a creature, until the end of the turn.
+message MarkDamage {
+  uint32 id = 1;
+  sint32 delta = 2;
+}
+
+message Concede {}
+
+// ---- what happened ----
+
+message Happened {
+  Kind kind = 1;
+  repeated Motion motions = 2;
+  sint32 amount = 3;
+  // Results of a roll.
+  repeated uint32 rolls = 4;
+  // Chat, or kind of counter.
+  string text = 5;
+  // Objects concerned that did not move, among those the reader sees.
+  repeated uint32 ids = 6;
+  uint32 seat = 7;
+
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    KIND_DRAW = 1;
+    KIND_MOVE = 2;
+    KIND_SHUFFLE = 3;
+    KIND_TAP = 4;
+    KIND_UNTAP = 5;
+    KIND_PLACE = 6;
+    KIND_COUNTERS = 7;
+    KIND_LIFE = 8;
+    KIND_TURN_OVER = 9;
+    KIND_ATTACH = 10;
+    KIND_TOKEN = 11;
+    KIND_CONTROL = 12;
+    KIND_LOOK = 13;
+    KIND_REVEAL = 14;
+    KIND_CONCEAL = 15;
+    KIND_DISCARD_RANDOM = 16;
+    KIND_MULLIGAN = 17;
+    KIND_KEEP = 18;
+    KIND_ROLL = 19;
+    KIND_CHAT = 20;
+    KIND_PHASE = 21;
+    KIND_END_TURN = 22;
+    KIND_PASS = 23;
+    KIND_ATTACKERS = 24;
+    KIND_BLOCKERS = 25;
+    KIND_DAMAGE = 26;
+    KIND_CONCEDE = 27;
+  }
+}
+
+// A card that changed zone. An id the reader does not see is 0.
+message Motion {
+  uint32 owner = 1;
+  Zone from = 2;
+  Zone to = 3;
+  uint32 from_id = 4;
+  uint32 to_id = 5;
+}

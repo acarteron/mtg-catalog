@@ -160,3 +160,24 @@ func (s *MongoStore) SaveImportState(ctx context.Context, st ImportState) error 
 	_, err := s.imports.ReplaceOne(ctx, bson.D{{Key: "_id", Value: allCards}}, st, options.Replace().SetUpsert(true))
 	return err
 }
+
+// FirstReleases gives the day of the first paper printing of each card that has one, by oracle id.
+func (s *MongoStore) FirstReleases(ctx context.Context, oracleIDs []string) (map[string]string, error) {
+	cur, err := s.db.Collection("cards_cache").Aggregate(ctx, mongo.Pipeline{
+		{{Key: "$match", Value: bson.D{{Key: "oracle_id", Value: bson.D{{Key: "$in", Value: oracleIDs}}}, {Key: "digital", Value: bson.D{{Key: "$ne", Value: true}}}}}},
+		{{Key: "$group", Value: bson.D{{Key: "_id", Value: "$oracle_id"}, {Key: "day", Value: bson.D{{Key: "$min", Value: "$released_at"}}}}}},
+	})
+	if err != nil {
+		return nil, err
+	}
+	var rows []struct {
+		ID  string `bson:"_id"`
+		Day string `bson:"day"`
+	}
+	err = cur.All(ctx, &rows)
+	out := make(map[string]string, len(rows))
+	for _, r := range rows {
+		out[r.ID] = r.Day
+	}
+	return out, err
+}

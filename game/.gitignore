@@ -1,0 +1,18 @@
+# Unity
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Bb]uild/
+/*.csproj
+/*.sln
+/*.slnx
+
+# Fetched by plugins.sh
+/Assets/Plugins/*.dll
+/Assets/Plugins/*.dll.meta
+
+# Tests without Unity
+bin/
+obj/

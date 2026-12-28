@@ -1,0 +1,8 @@
+{
+    "name": "Mtg.Table",
+    "rootNamespace": "Mtg.Table",
+    "references": ["Mtg.Core"],
+    "overrideReferences": true,
+    "precompiledReferences": ["Google.Protobuf.dll"],
+    "autoReferenced": true
+}

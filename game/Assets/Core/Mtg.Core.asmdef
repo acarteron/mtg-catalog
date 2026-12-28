@@ -1,0 +1,9 @@
+{
+    "name": "Mtg.Core",
+    "rootNamespace": "Mtg.Core",
+    "references": [],
+    "overrideReferences": true,
+    "precompiledReferences": ["Google.Protobuf.dll", "Newtonsoft.Json.dll"],
+    "autoReferenced": true,
+    "noEngineReferences": true
+}

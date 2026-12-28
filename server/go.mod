@@ -3,12 +3,14 @@ module github.com/acarteron/mtg/server
 go 1.27.5
 
 require (
+	github.com/coder/websocket v1.8.17
 	github.com/getkin/kin-openapi v0.154.0
 	github.com/golang-jwt/jwt/v5 v5.4.0
 	go.mongodb.org/mongo-driver/v2 v2.11.0
 	golang.org/x/crypto v0.62.0
 	golang.org/x/term v0.49.0
 	golang.org/x/text v0.45.0
+	google.golang.org/protobuf v1.36.12
 )
 
 require (
@@ -25,3 +27,5 @@ require (
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
 )
+
+tool google.golang.org/protobuf/cmd/protoc-gen-go

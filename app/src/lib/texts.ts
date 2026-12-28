@@ -192,6 +192,10 @@ const fr = {
     variant_exists: 'Tu as déjà une ligne avec cette carte, cet état et cette finition.',
     deck_not_found: "Ce deck n'existe plus.",
     deck_changed: 'Ce deck a été modifié ailleurs. Voici sa dernière version : refais ta modification.',
+    game_not_found: "Cette partie n'existe pas ou plus. Vérifie le code.",
+    game_full: 'Cette partie a déjà tous ses joueurs.',
+    cards_not_allowed: "Ce deck contient des cartes qui n'existaient pas encore dans cette version des règles.",
+    engine_unavailable: 'Le moteur de jeu ne répond pas. Réessaie dans un instant.',
   } as Record<ErrorCode, string>,
 };
 
@@ -380,6 +384,10 @@ const en: typeof fr = {
     variant_exists: 'You already have a line with this card, condition and finish.',
     deck_not_found: 'This deck no longer exists.',
     deck_changed: 'This deck was changed elsewhere. Here is its latest version: make your change again.',
+    game_not_found: 'This game does not exist, or no longer does. Check the code.',
+    game_full: 'This game already has all its players.',
+    cards_not_allowed: 'This deck has cards that did not exist yet in this version of the rules.',
+    engine_unavailable: 'The game engine does not answer. Try again in a moment.',
   },
 };
 

@@ -17,6 +17,7 @@ type Deps struct {
 	Auth       Auth
 	Collection Collection
 	Decks      Decks
+	Games      Games
 	// Origins of the web pages allowed to call the API.
 	Origins []string
 	// Now is time.Now unless set.
@@ -47,6 +48,13 @@ func NewHandler(d Deps) http.Handler {
 	mux.HandleFunc("PUT /api/decks/{id}", signedIn(d.Auth, updateDeck(d.Decks)))
 	mux.HandleFunc("DELETE /api/decks/{id}", signedIn(d.Auth, deleteDeck(d.Decks)))
 	mux.HandleFunc("GET /api/decks/{id}/export", signedIn(d.Auth, exportDeck(d.Decks)))
+	mux.HandleFunc("GET /api/games", signedIn(d.Auth, listGames(d.Games)))
+	mux.HandleFunc("POST /api/games", signedIn(d.Auth, createGame(d.Games)))
+	mux.HandleFunc("POST /api/games/join", signedIn(d.Auth, joinGame(d.Games)))
+	mux.HandleFunc("GET /api/games/profiles", signedIn(d.Auth, anyUser(listProfiles)))
+	mux.HandleFunc("GET /api/games/{id}", signedIn(d.Auth, getGame(d.Games)))
+	mux.HandleFunc("DELETE /api/games/{id}", signedIn(d.Auth, cancelGame(d.Games)))
+	mux.HandleFunc("GET /api/games/{id}/socket", signedIn(d.Auth, connectGame(d.Games)))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		// Shorter than the container healthcheck timeout.
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)

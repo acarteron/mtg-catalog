@@ -1,0 +1,64 @@
+// Between the Go server and the Rust engine, on a local socket. Never sent to a player.
+//
+// Each frame is a message preceded by its length, 4 bytes, big-endian. The engine keeps nothing: the
+// server gives it the state each time and stores the new one.
+syntax = "proto3";
+
+package mtg.engine.v1;
+
+import "mtg/game/v1/game.proto";
+
+option go_package = "github.com/acarteron/mtg/server/internal/enginepb";
+
+message Request {
+  oneof kind {
+    Setup setup = 1;
+    Apply apply = 2;
+    Views views = 3;
+  }
+}
+
+message Setup {
+  string rules_profile = 1;
+  mtg.game.v1.Mulligan mulligan = 2;
+  sint32 life = 3;
+  repeated Seat seats = 4;
+  // 32 random bytes, for the shuffles and the first player. Never shown to a player.
+  bytes seed = 5;
+}
+
+message Seat {
+  string name = 1;
+  repeated Pile piles = 2;
+}
+
+message Pile {
+  mtg.game.v1.Card card = 1;
+  uint32 count = 2;
+  // Library, command zone or sideboard.
+  mtg.game.v1.Zone zone = 3;
+}
+
+message Apply {
+  bytes state = 1;
+  uint32 seat = 2;
+  mtg.game.v1.Command command = 3;
+  bytes seed = 4;
+}
+
+message Views {
+  bytes state = 1;
+}
+
+message Response {
+  // The new state, opaque to the server. Empty for Views.
+  bytes state = 1;
+  uint64 seq = 2;
+  // One per seat, in order. The server fills in the game, the date and the identifiers.
+  repeated mtg.game.v1.Event events = 3;
+  repeated mtg.game.v1.View views = 4;
+  bool finished = 5;
+  uint32 winner = 6;
+  // When set, nothing else is.
+  mtg.game.v1.Error error = 7;
+}

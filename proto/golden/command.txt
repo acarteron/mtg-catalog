@@ -1,0 +1,4 @@
+command {
+  client_cmd_id: "c-1"
+  move { ids: 12 ids: 40000 to: ZONE_BATTLEFIELD tapped: true x: 500 y: 1000 }
+}

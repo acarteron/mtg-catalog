@@ -74,6 +74,8 @@ Regle: pas de changement de comportement sans test associe (sauf scaffolding pur
 - Couverture des cartes: binaire `coverage` (voir `rules/README.md`), hors CI car il demande le bulk Scryfall.
 
 ### Client jeu (Unity)
+- Dans `game/`: `dotnet test Tests/Tests` (logique, sans Unity) et `dotnet build Tests/Table` (les ecrans compilent). Avec `LIVE_URL` et `PASSWORD`, une vraie partie contre un serveur: voir `game/README.md`.
+- Messages partages par Go, Rust et C#: `proto/golden`.
 - Runner: Unity Test Framework (mode Edit pour la logique sans rendu).
 - Fixtures Protobuf partagees avec le serveur.
 

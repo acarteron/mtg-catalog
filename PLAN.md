@@ -130,13 +130,16 @@ Index:
 
 ### `games` (phase jeu)
 - `_id` (game_id)
-- `players`: `[{ user_id, seat, deck }]` (`deck`: copie figee au chargement)
+- `code` (a donner a l'autre joueur), `creator`, `create_key` (une creation rejouee ne cree rien de plus)
+- `players`: `[{ user_id, seat, name, deck_name, deck }]` (`deck`: copie figee au chargement)
 - `mode` (`sandbox`, `rules`), `rules_profile` (version des regles)
-- `status` (`waiting`, `active`, `finished`)
+- `status` (`waiting`, `active`, `finished`), `winner`
+- `life`, `start` (premier etat, cote serveur uniquement)
 - `created_at`, `updated_at`
 
 Index:
 - `{ "players.user_id": 1, updated_at: -1 }`
+- unique `{ code: 1 }`, unique `{ creator: 1, create_key: 1 }`
 
 ### `game_events` (phase jeu)
 - `game_id`
@@ -144,7 +147,8 @@ Index:
 - `event_id` (unique, genere par le serveur)
 - `client_cmd_id` (genere par le client; absent pour un event d'origine serveur)
 - `type`
-- `payload` (complet, jamais envoye tel quel aux clients)
+- `payload` (la commande, sa place et sa graine: de quoi la rejouer; jamais envoye aux clients)
+- `digest` (empreinte de l'etat obtenu: un rejeu different est detecte)
 - `ts`
 - `actor_id`
 
@@ -159,7 +163,7 @@ Index:
 - `state` (complet, cote serveur uniquement)
 - `ts`
 
-## Etat d'avancement (2026-12-28)
+## Etat d'avancement (2026-12-29)
 
 | Phase | Etat | Reste a faire |
 |---|---|---|
@@ -167,7 +171,7 @@ Index:
 | 4 - Application collection | Presque fini | Essai sur un vrai telephone et sur l'iPad (Safari), lecteurs d'ecran compris |
 | 5 - Scan | Ecrit, a essayer | Mesure sur une trentaine de vraies cartes avec un vrai telephone; iPad (module Swift) |
 | 6 - Decks | Ecrit, a essayer | Essai sur un vrai telephone et sur l'iPad |
-| **7 - Jeu (moteur Rust, Unity)** | **Prochaine etape** | Tout; decisions prises (PC puis tablettes, decks et scan dans le jeu) |
+| **7 - Jeu (moteur Rust, Unity)** | **Serveur fait, client ecrit, a essayer** | Installer Unity et essayer le client (PC, puis tablette Android); corriger ce que cet essai montre; scan dans le jeu; iPad |
 | 7b - Mode Horde (optionnel) | A faire | Tout |
 | 8 - Durcissement | Commence | Sauvegarde quotidienne et restauration en place; le reste a faire |
 | 9 - Moteur de regles (optionnel) | M0 fait en avance | M1 et la suite, apres la phase 7 |
@@ -183,6 +187,7 @@ Details:
 - Phase 4 (application): version web faite et essayee dans un vrai navigateur (connexion, ajout par numero ou par nom, liste, filtre, valeur, modification, suppression, consultation serveur arrete, francais et anglais, changement de serveur). Servie par Caddy a la meme adresse que l'API. Version Android construite et essayee sur emulateur (connexion, ajout, liste, session gardee, consultation serveur arrete, mode sombre). Identifiant Android: `re.chasam.mtg`.
 - Phase 5 (scan): route `cards/recognize` et ecran "Par photo" faits. Lecture sur l'appareil (ML Kit, module Kotlin `app/modules/card-reader`), aucune photo n'est envoyee. Mesure sur 29 photos simulees a partir de scans Scryfall (floues, penchees), avec le vrai catalogue: bonne carte 29 fois sur 29, edition exacte en premier 25 fois; 4 ms par recherche. Les cartes francaises d'avant 2003 n'ont pas de scan et ne sont pas mesurees. ML Kit ne lit ici que l'alphabet latin.
 - Phase 6 (decks): API, ecrans de liste, de creation et de modification faits et essayes dans un vrai navigateur et sur l'emulateur Android avec le vrai catalogue (liste en francais et en anglais, ligne inconnue, carte interdite, ajout par nom, export). Import d'une liste en 0,3 s, lecture d'un deck en moins de 15 ms. Accessibilite faite, voir la phase 4. Les noms entiers demandent un nouvel import du catalogue: il se lance seul au prochain deploiement (2 min environ).
+- Phase 7 (jeu): cote serveur, fait. Moteur `rules/crates/table` (29 actions, 150 parties au hasard verifiees: aucune carte cachee ne fuit), processus `engine`, routes `/api/games`, WebSocket, journal et snapshots. Essai avec les vraies images Docker et le vrai catalogue: deux joueurs automatiques (`server/cmd/opponent`) finissent une partie de 192 evenements a travers Caddy, moteur puis API redemarres en cours de route. Les 18 versions des regles choisissent le mulligan, les cartes admises et les rappels. Cote client (`game/`): la logique C# est testee, y compris contre le vrai serveur, et suit une partie entiere jusqu'au meme etat que lui. Les ecrans Unity (connexion, parties, decks, table animee, test de 100 cartes) sont ecrits et compilent, mais **n'ont jamais tourne**: Unity n'est pas installe. Restent aussi le scan dans le jeu, prevu apres le premier essai, et l'annulation d'un coup (optionnelle, non faite). L'API ne cree que des parties a 2; le moteur en accepte 4.
 - Phase 9 (moteur de regles): jalon M0 fait en avance (parseur de texte Oracle et mesure de couverture dans `rules/`). 35,3 % des cartes comprises en entier, 58,4 % en Pauper.
 
 ## Phases
@@ -349,7 +354,7 @@ Details:
   - authentifie, tient les salles et les connexions;
   - transmet les commandes au moteur sans les interpreter;
   - journalise l'event (`game_events`), puis envoie a chaque joueur sa vue.
-- Liaison Go/Rust: processus Rust separe (`rules/crates/service`), messages Protobuf sur socket local. Si le moteur redemarre, Go recharge le dernier snapshot et rejoue la suite du journal.
+- Liaison Go/Rust: processus Rust separe (`rules/crates/service`), messages Protobuf sur socket local. Le moteur ne garde rien: Go lui donne l'etat a chaque commande et recoit le suivant, donc un redemarrage du moteur ne perd rien. Si c'est l'API qui redemarre, elle recharge le dernier snapshot et rejoue la suite du journal.
 - Information cachee:
   - events, snapshots et reprises passent par une projection par joueur: main adverse, ordre des bibliotheques et cartes face cachee sont masques (seuls les nombres sont visibles);
   - un event masque garde son `seq`, pour que chaque client recoive une suite sans trou;
@@ -377,7 +382,7 @@ Details:
     - ordre: table jouable avec un deck existant, puis ecran de deck, puis scan.
   - Le client Unity gere le rendu plateau/interaction; il appelle l'API Go (auth, decks) et le WS jeu.
   - Le serveur reste autoritaire (moteur Rust pour la validation, Go pour l'ordre, le journal et la reconnexion).
-  - Projet dans `/game`; logique cliente (etat, protocole) testee avec Unity Test Framework, rendu valide en smoke manuel.
+  - Projet dans `/game`; logique cliente (etat, protocole, placement des cartes, textes) en C# pur, testee avec `dotnet test` sans Unity; rendu valide en smoke manuel.
   - Avant Unity, valider le protocole de bout en bout avec un client Go minimal (celui des tests d'integration).
   - WebGL Unity possible plus tard, mais lourd; non prevu.
 

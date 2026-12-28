@@ -27,6 +27,10 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       CARDS_SYNC_DAYS: ${CARDS_SYNC_DAYS:-7}
       SCRYFALL_USER_AGENT: "${SCRYFALL_USER_AGENT:-}"
+      ENGINE_SOCKET: /run/engine/engine.sock
+    volumes:
+      - engine_socket:/run/engine
+    # Not the engine: without it, only the games stop.
     depends_on:
       mongo:
         condition: service_healthy
@@ -35,6 +39,22 @@ services:
       - "127.0.0.1:8080:8080"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  # Decides what happens in a game. It keeps nothing and has no network: the API gives it each state
+  # through a socket on a shared volume.
+  engine:
+    build: ../rules
+    restart: unless-stopped
+    init: true
+    network_mode: none
+    volumes:
+      - engine_socket:/run/engine
+    healthcheck:
+      test: ["CMD", "/engine", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -80,5 +100,6 @@ services:
       - caddy_config:/config
 
 volumes:
+  engine_socket:
   caddy_data:
   caddy_config:

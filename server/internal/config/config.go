@@ -28,6 +28,8 @@ type Config struct {
 	ScryfallAgent string
 	// CardsSyncDays is the number of days between two card imports.
 	CardsSyncDays int
+	// EngineSocket is where the game engine listens. Empty: no game can be played.
+	EngineSocket string
 }
 
 // Load reads the settings through getenv. Everything has a default except the secret.
@@ -39,10 +41,11 @@ func Load(getenv func(string) string) (Config, error) {
 		return def
 	}
 	c := Config{
-		Addr:      get("API_ADDR", ":8080"),
-		MongoURI:  get("MONGO_URI", "mongodb://localhost:27017"),
-		MongoDB:   get("MONGO_DB", "mtg"),
-		JWTSecret: strings.TrimSpace(getenv("JWT_SECRET")),
+		Addr:         get("API_ADDR", ":8080"),
+		MongoURI:     get("MONGO_URI", "mongodb://localhost:27017"),
+		MongoDB:      get("MONGO_DB", "mtg"),
+		JWTSecret:    strings.TrimSpace(getenv("JWT_SECRET")),
+		EngineSocket: getenv("ENGINE_SOCKET"),
 	}
 	c.CardsSyncDays = 7
 	if n, err := strconv.Atoi(getenv("CARDS_SYNC_DAYS")); err == nil && n > 0 {
