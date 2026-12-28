@@ -42,7 +42,22 @@
           }
         }
       ],
-      "expo-image"
+      "expo-image",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "The camera is used to read your cards. Photos stay on your device.",
+          "recordAudioAndroid": false,
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "To read a card from a photo you already took.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "scheme": "mtg",
     "experiments": {

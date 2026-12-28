@@ -31,6 +31,7 @@ func NewHandler(d Deps) http.Handler {
 	mux.HandleFunc("POST /api/auth/register", attempts.guard(register(d.Auth)))
 	mux.HandleFunc("POST /api/auth/login", attempts.guard(login(d.Auth)))
 	mux.HandleFunc("POST /api/cards/resolve", signedIn(d.Auth, anyUser(resolveCard(d.Catalog))))
+	mux.HandleFunc("POST /api/cards/recognize", signedIn(d.Auth, anyUser(recognizeCard(d.Catalog))))
 	mux.HandleFunc("GET /api/cards/search", signedIn(d.Auth, anyUser(searchCards(d.Catalog))))
 	mux.HandleFunc("GET /api/cards/{oracle_id}/printings", signedIn(d.Auth, anyUser(listPrintings(d.Catalog))))
 	mux.HandleFunc("GET /api/collection", signedIn(d.Auth, listCollection(d.Collection)))

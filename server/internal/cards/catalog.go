@@ -21,6 +21,8 @@ type Reader interface {
 	// Printings returns the cards of a set with one of these numbers, in every language.
 	Printings(ctx context.Context, set string, numbers []string) ([]Card, error)
 	SearchNames(ctx context.Context, folded string, limit int) ([]NameEntry, error)
+	// CardsNamed returns the cards with exactly this folded name in any language, most played first.
+	CardsNamed(ctx context.Context, folded string) ([]NameEntry, error)
 	CardsByID(ctx context.Context, ids []string) ([]Card, error)
 	CardsByOracle(ctx context.Context, oracleID string) ([]Card, error)
 	EnglishPrintings(ctx context.Context, keys []PrintKey) ([]Card, error)

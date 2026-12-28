@@ -82,11 +82,12 @@ Scryfall n'expose pas `eur_etched`: une carte `etched` est donc sans prix EUR (p
 
 ### `card_names`
 - `_id` (`oracle_id`), `scryfall_id` (impression recente, `en` de preference), `name`, `type_line`, `mana_cost`, `image`
-- `rank` (popularite), `terms` (noms dans toutes les langues, sans accents ni ponctuation, a partir de chaque mot)
+- `rank` (popularite), `terms` (noms dans toutes les langues, sans accents ni ponctuation, a partir de chaque mot), `whole` (noms entiers, pour l'import de listes et le scan)
 - reconstruite et remplacee d'un bloc a chaque import; sans jetons ni cartes uniquement numeriques
 
 Index:
 - `{ terms: 1 }`
+- `{ whole: 1 }`
 
 ### `imports`
 - `_id` (`all_cards`)
@@ -155,14 +156,14 @@ Index:
 - `state` (complet, cote serveur uniquement)
 - `ts`
 
-## Etat d'avancement (2026-12-23)
+## Etat d'avancement (2026-12-28)
 
 | Phase | Etat | Reste a faire |
 |---|---|---|
 | 0 a 3 - Cadrage, infra, base, API | Fait | |
 | 4 - Application collection | Presque fini | Essai sur un vrai telephone et sur l'iPad (Safari); accessibilite, avant la fin de la phase 6 |
-| **5 - Scan** | **Prochaine** | Route de reconnaissance (serveur), ecran d'essai, mesure sur une trentaine de cartes, puis ecran definitif |
-| 6 - Decks | A faire | Tout |
+| 5 - Scan | Ecrit, a essayer | Mesure sur une trentaine de vraies cartes avec un vrai telephone; iPad (module Swift) |
+| **6 - Decks** | **Prochaine** | Tout; accessibilite avant la fin |
 | 7 - Jeu (moteur Rust, Unity) | A faire | Tout; decisions prises (PC puis tablettes, decks et scan dans le jeu) |
 | 7b - Mode Horde (optionnel) | A faire | Tout |
 | 8 - Durcissement | Commence | Sauvegarde quotidienne et restauration en place; le reste a faire |
@@ -177,6 +178,7 @@ Details:
 - Phase 2 (DB/index): fait. Connexion Mongo et index au demarrage, `/healthz` lie a Mongo (503 si Mongo est arrete), secret JWT obligatoire, API liee a `127.0.0.1`, sauvegarde quotidienne et restauration testees (`deploy/test.sh`, `deploy/smoke.sh`). Validation de schema Mongo non retenue: les donnees sont validees par l'API.
 - Phase 3 (API catalogue/collection): fait. Import bulk Scryfall fait et teste en conditions reelles (2026-12-23: 552 385 cartes, aucun refus, 2 min 12 s), lance par l'API: import hebdomadaire (`CARDS_SYNC_DAYS`), seulement si le fichier a change; `api sync` force un import; nouvel essai une heure apres un echec. Mesure: seules 1119 cartes francaises sur 60 634 ont un prix EUR, contre 99 386 sur 117 653 en anglais; le repli sur l'impression `en` est indispensable. Contrat `server/openapi.yaml` et routes `cards/resolve` et `cards/search` faits et testes sur le catalogue reel. Comptes faits et testes (inscription sur invitation, connexion, routes protegees, limite de tentatives, CORS). Collection et liste des editions faites et testees sur une copie du catalogue reel: 20 envois simultanes de la meme cle comptent une seule fois; pour 20 000 lignes, valeur en 2 s environ et page de 200 lignes en moins de 0,2 s. Prix d'achat et etiquettes remis a plus tard.
 - Phase 4 (application): version web faite et essayee dans un vrai navigateur (connexion, ajout par numero ou par nom, liste, filtre, valeur, modification, suppression, consultation serveur arrete, francais et anglais, changement de serveur). Servie par Caddy a la meme adresse que l'API. Version Android construite et essayee sur emulateur (connexion, ajout, liste, session gardee, consultation serveur arrete, mode sombre). Identifiant Android: `re.chasam.mtg`.
+- Phase 5 (scan): route `cards/recognize` et ecran "Par photo" faits. Lecture sur l'appareil (ML Kit, module Kotlin `app/modules/card-reader`), aucune photo n'est envoyee. Mesure sur 29 photos simulees a partir de scans Scryfall (floues, penchees), avec le vrai catalogue: bonne carte 29 fois sur 29, edition exacte en premier 25 fois; 4 ms par recherche. Les cartes francaises d'avant 2003 n'ont pas de scan et ne sont pas mesurees. ML Kit ne lit ici que l'alphabet latin.
 - Phase 9 (moteur de regles): jalon M0 fait en avance (parseur de texte Oracle et mesure de couverture dans `rules/`). 35,3 % des cartes comprises en entier, 58,4 % en Pauper.
 
 ## Phases

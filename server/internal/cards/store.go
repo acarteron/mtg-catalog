@@ -42,8 +42,9 @@ func (s *MongoStore) ReplaceNames(ctx context.Context, names []NameEntry) error 
 	if err := next.Drop(ctx); err != nil {
 		return err
 	}
-	if _, err := next.Indexes().CreateOne(ctx, mongo.IndexModel{
-		Keys: bson.D{{Key: "terms", Value: 1}}, Options: options.Index().SetName("terms"),
+	if _, err := next.Indexes().CreateMany(ctx, []mongo.IndexModel{
+		{Keys: bson.D{{Key: "terms", Value: 1}}, Options: options.Index().SetName("terms")},
+		{Keys: bson.D{{Key: "whole", Value: 1}}, Options: options.Index().SetName("whole")},
 	}); err != nil {
 		return err
 	}
@@ -67,8 +68,20 @@ func (s *MongoStore) SearchNames(ctx context.Context, folded string, limit int) 
 		{{Key: "$set", Value: bson.D{{Key: "exact", Value: bson.D{{Key: "$in", Value: bson.A{folded, "$terms"}}}}}}},
 		{{Key: "$sort", Value: bson.D{{Key: "exact", Value: -1}, {Key: "rank", Value: 1}, {Key: "name", Value: 1}, {Key: "_id", Value: 1}}}},
 		{{Key: "$limit", Value: limit}},
-		{{Key: "$unset", Value: bson.A{"terms", "exact"}}},
+		{{Key: "$unset", Value: bson.A{"terms", "whole", "exact"}}},
 	})
+	if err != nil {
+		return nil, err
+	}
+	var out []NameEntry
+	err = cur.All(ctx, &out)
+	return out, err
+}
+
+// CardsNamed returns the cards with exactly this folded name in any language, most played first.
+func (s *MongoStore) CardsNamed(ctx context.Context, folded string) ([]NameEntry, error) {
+	cur, err := s.db.Collection(namesColl).Find(ctx, bson.D{{Key: "whole", Value: folded}}, options.Find().
+		SetSort(bson.D{{Key: "rank", Value: 1}, {Key: "_id", Value: 1}}).SetProjection(bson.D{{Key: "terms", Value: 0}, {Key: "whole", Value: 0}}))
 	if err != nil {
 		return nil, err
 	}

@@ -1,21 +1,18 @@
-import { getRandomBytes } from 'expo-crypto';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { type Addition, type Card, codeOf, type Condition, type Finish } from '@/api/client';
 import { copyLanguages, defaultFinish, parseQuantity } from '@/lib/input';
+import { newKey } from '@/lib/key';
 import { useAdd } from '@/lib/queries';
 import { cardImages, cardName } from '@/lib/rows';
 import { useTexts } from '@/lib/settings';
 import { Button, CardImage, Choice, Field, Label, Notice, optionsOf, styles } from './kit';
 
-type Props = { card: Card; asked: string; onAdded: (text: string) => void; onCancel: () => void };
-
-// Not randomUUID: browsers refuse it on http pages.
-const newKey = () => Array.from(getRandomBytes(16), (b) => b.toString(16).padStart(2, '0')).join('');
+type Props = { card: Card; asked: string; /** Whether the name was read on the card, or the card chosen by hand. */ sure: boolean; onAdded: (text: string) => void; onCancel: () => void };
 
 /** Shows the card that was found, and asks what the copies are like before adding them. */
-export function AddForm({ card, asked, onAdded, onCancel }: Props) {
+export function AddForm({ card, asked, sure, onAdded, onCancel }: Props) {
   const t = useTexts();
   const possible = copyLanguages(card, asked);
   const [quantity, setQuantity] = useState('1');
@@ -56,6 +53,7 @@ export function AddForm({ card, asked, onAdded, onCancel }: Props) {
       {card.lang !== asked ? (
         <Notice>{t.otherLanguage(t.language(asked), t.language(card.lang))}</Notice>
       ) : null}
+      {sure ? null : <Notice>{t.checkName}</Notice>}
       <Field label={t.quantity} value={quantity} onChangeText={setQuantity} inputMode="numeric" selectTextOnFocus />
       {badQuantity ? <Notice danger>{t.badQuantity}</Notice> : null}
       <Choice label={t.condition} value={condition} options={optionsOf(t.conditions)} onChange={setCondition} />

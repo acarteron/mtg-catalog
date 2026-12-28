@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -23,6 +24,9 @@ type fakeCatalog struct {
 	printings []cards.Resolved
 	err       error
 	limit     int
+	seen      cards.Recognition
+	lines     []cards.Line
+	hint      string
 }
 
 func (f *fakeCatalog) Resolve(context.Context, string, string, string) (cards.Resolved, error) {
@@ -34,6 +38,11 @@ func (f *fakeCatalog) Printings(context.Context, string, string) ([]cards.Resolv
 func (f *fakeCatalog) Search(_ context.Context, _ string, limit int) ([]cards.NameEntry, error) {
 	f.limit = limit
 	return f.names, f.err
+}
+
+func (f *fakeCatalog) Recognize(_ context.Context, lines []cards.Line, hint string) (cards.Recognition, error) {
+	f.lines, f.hint = lines, hint
+	return f.seen, f.err
 }
 
 func call(t *testing.T, cat api.Catalog, method, target, body string, validRequest bool) (int, string) {
@@ -170,6 +179,36 @@ func TestResolve_GivesTheTextWrittenOnTheCard(t *testing.T) {
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("no %s in %s", want, body)
+		}
+	}
+}
+
+func TestRecognize_FollowsTheContract(t *testing.T) {
+	cat := &fakeCatalog{seen: cards.Recognition{
+		By: cards.ByNumberAndName, Read: cards.Read{Set: "2x2", Number: "117", Lang: "fr"},
+		Candidates: []cards.Resolved{{Card: cards.Card{ScryfallID: "s", Name: "Lightning Bolt"}}},
+	}}
+	code, body := call(t, cat, "POST", "/api/cards/recognize", `{"lines":[{"text":"Foudre","top":12.5},{"text":"117/331 U","top":800}],"lang":"fr"}`, true)
+	if code != 200 || cat.hint != "fr" || !reflect.DeepEqual(cat.lines, []cards.Line{{Text: "Foudre", Top: 12.5}, {Text: "117/331 U", Top: 800}}) {
+		t.Fatalf("%d %s, given %+v %q", code, body, cat.lines, cat.hint)
+	}
+	for _, want := range []string{`"matched_by":"number_and_name"`, `"read":{"set":"2x2","collector_number":"117","lang":"fr"}`, `"scryfall_id":"s"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("no %s in %s", want, body)
+		}
+	}
+	code, body = call(t, &fakeCatalog{seen: cards.Recognition{By: cards.NoMatch}}, "POST", "/api/cards/recognize", `{"lines":[]}`, true)
+	if code != 200 || !strings.Contains(body, `"candidates":[]`) {
+		t.Errorf("nothing found must be an empty list: %d %s", code, body)
+	}
+}
+
+func TestRecognize_RefusesTooMuchText(t *testing.T) {
+	many := `{"lines":[` + strings.Repeat(`{"text":"a","top":1},`, 200) + `{"text":"a","top":1}]}`
+	long := `{"lines":[{"text":"` + strings.Repeat("a", 501) + `","top":1}]}`
+	for _, body := range []string{many, long, `{}`} {
+		if code, _ := call(t, &fakeCatalog{}, "POST", "/api/cards/recognize", body, false); code != 400 {
+			t.Errorf("%.40s: got %d", body, code)
 		}
 	}
 }

@@ -4,7 +4,7 @@ Expo (React Native + TypeScript) client. The web version is in use; the Android 
 
 ## Status
 
-Phase 4: server address, login, collection (list, filter, total value, offline copy), detail of a line, adding by number or by name, settings. In French and English. The Android version was tried on an emulator (Android 15), not on a real phone yet; iPhone and iPad only have the web version.
+Phases 4 and 5: server address, login, collection (list, filter, total value, offline copy), detail of a line, adding by photo (Android), by number or by name, settings. In French and English. The Android version was tried on an emulator (Android 15), not on a real phone yet; iPhone and iPad only have the web version.
 
 ## Commands
 
@@ -32,12 +32,27 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 
 Add packages with `npx expo install NAME`, which picks the version that fits the SDK.
 
+### Measuring the reading of cards
+
+Reads every photo of a folder on a device, without the app, and logs the lines found:
+
+```sh
+cd android && ./gradlew :card-reader:assembleDebugAndroidTest
+adb install -r -t ../modules/card-reader/android/build/outputs/apk/androidTest/debug/card-reader-debug-androidTest.apk
+adb shell mkdir -p /data/local/tmp/cards && adb push PHOTOS/*.jpg /data/local/tmp/cards/
+adb shell am instrument -w re.chasam.cardreader.test/androidx.test.runner.AndroidJUnitRunner
+adb logcat -d -v raw -s CardReader:I
+```
+
+Then send the lines of a photo to `POST /api/cards/recognize`.
+
 ## Layout
 
 - `src/app`: one file per screen (Expo Router)
 - `src/api`: HTTP client typed from the OpenAPI contract, and the messages shown for its errors
 - `src/lib`: logic without display: session, queries, local copy, formats
 - `src/ui`: shared components
+- `modules/card-reader`: reads the text of a photo on the device (Kotlin, ML Kit, Latin letters). `CardReader.kt` does not depend on Expo: the game will use it too.
 - `*.web.ts`: the browser variant of the file beside it
 
 ## Choices

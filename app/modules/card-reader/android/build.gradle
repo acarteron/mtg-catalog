@@ -1,0 +1,23 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 're.chasam'
+version = '1.0.0'
+
+android {
+  namespace "re.chasam.cardreader"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+    testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+  }
+}
+
+dependencies {
+  // The model for Latin letters is part of the app: nothing is downloaded, no photo leaves the phone.
+  implementation "com.google.mlkit:text-recognition:16.0.1"
+  androidTestImplementation "androidx.test:runner:1.6.2"
+  androidTestImplementation "androidx.test.ext:junit:1.2.1"
+}
