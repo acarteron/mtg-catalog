@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import type { Card } from '@/api/client';
 import { cleanNumber, cleanServer, cleanSet, copyLanguages, defaultFinish, parseQuantity } from '@/lib/input';
 import { picture } from '@/lib/picture';
-import { splitSymbols, symbolUri } from '@/lib/symbols';
+import { splitSymbols, spoken, symbolUri } from '@/lib/symbols';
 import { cardText, matches, toRow } from '@/lib/rows';
 import { appLanguage, cardLanguage, texts } from '@/lib/texts';
 import { card, item } from '@/testing/fixtures';
@@ -69,6 +69,11 @@ describe('symbols', () => {
     expect(symbolUri('B/G/P')).toMatch(/\/BGP\.svg$/);
     expect(symbolUri('½')).toMatch(/\/HALF\.svg$/);
     expect(symbolUri('∞')).toMatch(/\/INFINITY\.svg$/);
+  });
+  test('a text in words, symbols that follow each other being told apart', () => {
+    const say = (text: string) => spoken(splitSymbols(text), texts.fr.symbol);
+    expect(say('{2}{R}')).toBe('2, rouge');
+    expect(say('{T}: Add {G}{G}.')).toBe('engager: Add vert, vert.');
   });
   test('a symbol in words', () => {
     expect(texts.fr.symbol('G')).toBe('vert');

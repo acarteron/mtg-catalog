@@ -321,9 +321,9 @@ describe('detail', () => {
     expect(screen.queryByRole('button', { name: 'Enregistrer' })).toBeNull();
   });
 
-  test('symbols are pictures with a name', async () => {
+  test('symbols are pictures, said in the text', async () => {
     await start();
-    expect(screen.getByLabelText('rouge')).toBeTruthy();
+    expect(screen.getByLabelText(/ rouge$/)).toBeTruthy();
     expect(screen.queryByText(/\{R\}/)).toBeNull();
   });
 

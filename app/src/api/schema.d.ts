@@ -206,6 +206,92 @@ export interface paths {
         patch: operations["updateItem"];
         trace?: never;
     };
+    "/api/decks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The decks of the user, last changed first */
+        get: operations["listDecks"];
+        put?: never;
+        /**
+         * Create a deck
+         * @description Sending the same request again with the same key creates nothing more.
+         */
+        post: operations["createDeck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/decks/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a list of cards
+         * @description Understands the format of MTG Arena and its variants: `4 Lightning Bolt (2X2) 117`, the edition
+         *     being optional, names in any language, headings such as Deck, Sideboard or Commander. Saves nothing.
+         */
+        post: operations["importDeck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/decks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** A deck with its cards, statistics and problems */
+        get: operations["getDeck"];
+        /**
+         * Replace the content of a deck
+         * @description `version` is that of the deck the change was made on. When the deck has changed since, the answer
+         *     is 409 and nothing is written. A deck that breaks the rules of its format is accepted: see `problems`.
+         */
+        put: operations["updateDeck"];
+        post?: never;
+        /** Remove a deck */
+        delete: operations["deleteDeck"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/decks/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** The deck as a list for MTG Arena and other sites */
+        get: operations["exportDeck"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -216,7 +302,7 @@ export interface components {
         Error: {
             error: {
                 /** @enum {string} */
-                code: "invalid_request" | "card_not_found" | "internal" | "unauthorized" | "invalid_credentials" | "registration_closed" | "invalid_invite" | "email_taken" | "rate_limited" | "item_not_found" | "variant_exists";
+                code: "invalid_request" | "card_not_found" | "internal" | "unauthorized" | "invalid_credentials" | "registration_closed" | "invalid_invite" | "email_taken" | "rate_limited" | "item_not_found" | "variant_exists" | "deck_not_found" | "deck_changed";
                 message: string;
                 /** @description With variant_exists only. */
                 existing_id?: string;
@@ -231,6 +317,77 @@ export interface components {
                 id: string;
                 email: string;
             };
+        };
+        DeckName: string;
+        /**
+         * @description Casual has no rules to check.
+         * @enum {string}
+         */
+        Format: "casual" | "standard" | "pioneer" | "modern" | "legacy" | "vintage" | "pauper" | "premodern" | "oldschool" | "commander" | "duel";
+        /** @enum {string} */
+        Board: "main" | "side" | "maybe" | "commander";
+        DeckEntries: {
+            scryfall_id: string;
+            quantity: number;
+            board: components["schemas"]["Board"];
+        }[];
+        DeckCard: {
+            scryfall_id: string;
+            quantity: number;
+            board: components["schemas"]["Board"];
+            /** @description Null if Scryfall withdrew the card. */
+            card: components["schemas"]["Card"] | null;
+        };
+        DeckSummary: {
+            id: string;
+            name: string;
+            format: components["schemas"]["Format"];
+            version: number;
+            /** @description Cards in the main deck and commanders. */
+            size: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        Deck: {
+            id: string;
+            name: string;
+            format: components["schemas"]["Format"];
+            version: number;
+            /** @description Cards in the main deck and commanders. */
+            size: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            cards: components["schemas"]["DeckCard"][];
+            /** @description Of the main deck and the commanders, in copies. */
+            stats: {
+                /** @description Cards other than lands by mana value, from 0 to 7 and more. */
+                curve: number[];
+                /** @description By type: land, creature, planeswalker, battle, instant, sorcery, artifact, enchantment. */
+                types: {
+                    [key: string]: number;
+                };
+                /** @description By colour: W, U, B, R, G. A card of two colours counts twice. */
+                colors: {
+                    [key: string]: number;
+                };
+                /** Format: int64 */
+                total_eur_cents: number;
+                estimated_copies: number;
+                unpriced_copies: number;
+            };
+            /** @description The rules of the format that the deck breaks. */
+            problems: {
+                /** @enum {string} */
+                code: "too_few_cards" | "too_many_cards" | "sideboard_too_big" | "too_many_copies" | "not_legal" | "banned" | "unknown_card" | "unexpected_commander" | "no_commander" | "too_many_commanders" | "bad_commander" | "outside_colors";
+                /** @description The card concerned. */
+                scryfall_id?: string;
+                count?: number;
+                limit?: number;
+            }[];
         };
         Images: {
             small: string;
@@ -749,6 +906,209 @@ export interface operations {
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    listDecks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Without their cards */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        decks: components["schemas"]["DeckSummary"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    createDeck: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: components["schemas"]["DeckName"];
+                    format: components["schemas"]["Format"];
+                    cards: components["schemas"]["DeckEntries"];
+                };
+            };
+        };
+        responses: {
+            /** @description The deck */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deck"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    importDeck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    text: string;
+                    /** @description Language to prefer for the cards. English by default. */
+                    lang?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description What was found, and the lines that were not */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        cards: components["schemas"]["DeckCard"][];
+                        unknown: string[];
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    getDeck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The deck */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deck"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    updateDeck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    name: components["schemas"]["DeckName"];
+                    format: components["schemas"]["Format"];
+                    cards: components["schemas"]["DeckEntries"];
+                };
+            };
+        };
+        responses: {
+            /** @description The deck, in its next version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deck"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    deleteDeck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    exportDeck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        text: string;
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             500: components["responses"]["Error"];
         };
     };

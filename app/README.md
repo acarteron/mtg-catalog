@@ -4,7 +4,7 @@ Expo (React Native + TypeScript) client. The web version is in use; the Android 
 
 ## Status
 
-Phases 4 and 5: server address, login, collection (list, filter, total value, offline copy), detail of a line, adding by photo (Android), by number or by name, settings. In French and English. The Android version was tried on an emulator (Android 15), not on a real phone yet; iPhone and iPad only have the web version.
+Phases 4 to 6: server address, login, collection (list, filter, total value, offline copy), detail of a line, adding by photo (Android), by number or by name, decks (from a list or card by card, mana curve, warnings of the format, export), settings. In French and English. The Android version was tried on an emulator (Android 15), not on a real phone yet; iPhone and iPad only have the web version.
 
 ## Commands
 
