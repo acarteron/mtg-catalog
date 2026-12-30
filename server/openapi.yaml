@@ -575,9 +575,12 @@ paths:
         "500": { $ref: "#/components/responses/Error" }
     post:
       operationId: createGame
-      summary: Create a game and wait for the other player
+      summary: Create a game and wait for the other players
       security: [{ bearer: [] }]
       description: |
+        Against the horde, one to three players play together. Alone, the game starts at once. A server
+        without the horde answers engine_unavailable.
+
         The deck is copied: later changes do not touch the game. A deck with cards that were not released
         yet in the rules version is refused with cards_not_allowed. The same request sent again with the
         same key creates nothing more.
@@ -593,11 +596,13 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [name, deck_id, rules_profile]
+              required: [name, deck_id]
               properties:
                 name: { type: string, minLength: 1, maxLength: 30, description: Shown to the other player. }
                 deck_id: { type: string }
-                rules_profile: { type: string, description: See /api/games/profiles, example: current }
+                rules_profile: { type: string, description: "See /api/games/profiles. The latest rules when absent.", default: current }
+                mode: { type: string, enum: [sandbox, horde], default: sandbox }
+                players: { type: integer, minimum: 1, maximum: 3, description: "Users in the game. Always 2 in a sandbox. Against the horde, 1 when absent." }
       responses:
         "200":
           description: The game
@@ -608,10 +613,11 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "500": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
   /api/games/join:
     post:
       operationId: joinGame
-      summary: Take the last seat of a game, which starts it
+      summary: Take the next seat of a game. The last one starts it
       security: [{ bearer: [] }]
       description: Joining again a game one is in returns it.
       requestBody:
@@ -678,10 +684,11 @@ paths:
         "500": { $ref: "#/components/responses/Error" }
     delete:
       operationId: cancelGame
-      summary: Remove a game nobody joined yet
+      summary: Remove a game that has not started. Only for its creator
       security: [{ bearer: [] }]
       responses:
         "204": { description: Removed }
+        "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
@@ -763,15 +770,16 @@ components:
     Game:
       type: object
       additionalProperties: false
-      required: [id, code, mode, rules_profile, status, seat, winner, players, created_at, updated_at]
+      required: [id, code, mode, rules_profile, status, seat, winner, size, players, created_at, updated_at]
       properties:
         id: { type: string }
         code: { type: string, description: To give to the other player. }
-        mode: { type: string, enum: [sandbox] }
+        mode: { type: string, enum: [sandbox, horde] }
         rules_profile: { type: string }
         status: { type: string, enum: [waiting, active, finished] }
         seat: { type: integer, description: Of the user. }
-        winner: { type: integer, description: "Seat of the winner, 0 for none." }
+        winner: { type: integer, description: "Seat of the winner, 0 for none. Against the horde, any other seat means that the players won together." }
+        size: { type: integer, description: Users the game waits for. }
         players:
           type: array
           items:

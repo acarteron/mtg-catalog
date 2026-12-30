@@ -41,6 +41,7 @@ Construire une application auto-hebergee pour:
   /proto      # Contrats Protobuf (jeu / events)
   /game       # Client Unity (phase 7)
   /rules      # Moteur de partie Rust: parseur, sandbox (phase 7), regles (phase 9)
+  /horde      # Adversaire automatique (phase 7b), facultatif: depend d'un depot prive
   /deploy     # docker-compose, Caddyfile, env exemples
   PLAN.md
 ```
@@ -163,7 +164,7 @@ Index:
 - `state` (complet, cote serveur uniquement)
 - `ts`
 
-## Etat d'avancement (2026-12-29)
+## Etat d'avancement (2026-12-31)
 
 | Phase | Etat | Reste a faire |
 |---|---|---|
@@ -172,7 +173,7 @@ Index:
 | 5 - Scan | Ecrit, a essayer | Mesure sur une trentaine de vraies cartes avec un vrai telephone; iPad (module Swift) |
 | 6 - Decks | Ecrit, a essayer | Essai sur un vrai telephone et sur l'iPad |
 | **7 - Jeu (moteur Rust, Unity)** | **Serveur fait, client ecrit, a essayer** | Installer Unity et essayer le client (PC, puis tablette Android); corriger ce que cet essai montre; scan dans le jeu; iPad |
-| 7b - Mode Horde (optionnel) | A faire | Tout |
+| 7b - Mode Horde (optionnel) | Serveur fait et deploye, client ecrit, en essai dans Unity | Essayer la table et regler la difficulte; decider de la licence d'Estran avant toute distribution |
 | 8 - Durcissement | Commence | Sauvegarde quotidienne et restauration en place; le reste a faire |
 | 9 - Moteur de regles (optionnel) | M0 fait en avance | M1 et la suite, apres la phase 7 |
 
@@ -188,6 +189,7 @@ Details:
 - Phase 5 (scan): route `cards/recognize` et ecran "Par photo" faits. Lecture sur l'appareil (ML Kit, module Kotlin `app/modules/card-reader`), aucune photo n'est envoyee. Mesure sur 29 photos simulees a partir de scans Scryfall (floues, penchees), avec le vrai catalogue: bonne carte 29 fois sur 29, edition exacte en premier 25 fois; 4 ms par recherche. Les cartes francaises d'avant 2003 n'ont pas de scan et ne sont pas mesurees. ML Kit ne lit ici que l'alphabet latin.
 - Phase 6 (decks): API, ecrans de liste, de creation et de modification faits et essayes dans un vrai navigateur et sur l'emulateur Android avec le vrai catalogue (liste en francais et en anglais, ligne inconnue, carte interdite, ajout par nom, export). Import d'une liste en 0,3 s, lecture d'un deck en moins de 15 ms. Accessibilite faite, voir la phase 4. Les noms entiers demandent un nouvel import du catalogue: il se lance seul au prochain deploiement (2 min environ).
 - Phase 7 (jeu): cote serveur, fait. Moteur `rules/crates/table` (29 actions, 150 parties au hasard verifiees: aucune carte cachee ne fuit), processus `engine`, routes `/api/games`, WebSocket, journal et snapshots. Essai avec les vraies images Docker et le vrai catalogue: deux joueurs automatiques (`server/cmd/opponent`) finissent une partie de 192 evenements a travers Caddy, moteur puis API redemarres en cours de route. Les 18 versions des regles choisissent le mulligan, les cartes admises et les rappels. Cote client (`game/`): la logique C# est testee, y compris contre le vrai serveur, et suit une partie entiere jusqu'au meme etat que lui. Les ecrans Unity (connexion, parties, decks, table animee, test de 100 cartes) sont ecrits et compilent, mais **n'ont jamais tourne**: Unity n'est pas installe. Restent aussi le scan dans le jeu, prevu apres le premier essai, et l'annulation d'un coup (optionnelle, non faite). L'API ne cree que des parties a 2; le moteur en accepte 4.
+- Phase 7b (Horde): programme `horde/`, a part et facultatif, car Estran est un depot prive: le reste du depot public se construit sans lui. Un a trois joueurs ensemble, un siege automatique dans le moteur. Ecart avec le plan: pas de WebSocket, le serveur l'interroge apres chaque evenement sur un socket local, avec la vue de son siege et sa memoire, gardee dans le journal; rejeu et redemarrages donnent ainsi la meme partie. Estran s'adapte bien sans route: sa progression est le numero de la vague. Essais avec la vraie API et de vraies cartes: un joueur automatique seul, puis deux ensemble avec les regles de 1994, jusqu'a la fin; partie complete rejouee a l'identique apres un arret des trois programmes. Le joueur automatique ne bloque jamais et perd toujours: la difficulte n'est pas encore jugee par une personne. Image Docker construite et essayee par `deploy/test.sh`. Pas fait: choisir son propre deck comme horde.
 - Phase 9 (moteur de regles): jalon M0 fait en avance (parseur de texte Oracle et mesure de couverture dans `rules/`). 35,3 % des cartes comprises en entier, 58,4 % en Pauper.
 
 ## Phases
@@ -396,10 +398,10 @@ Details:
 
 ### Phase 7b - Mode Horde (optionnel)
 **But**: jouer seul ou en cooperation contre un adversaire automatique, sans moteur de regles.
-- Processus Rust separe, connecte en WebSocket comme un joueur; il ne recoit que sa vue.
+- Processus Rust separe, interroge par le serveur apres chaque evenement; il ne recoit que sa vue.
 - La horde revele ses cartes, les pose et attaque a chaque tour. Les joueurs resolvent les effets particuliers.
 - Thalweg regle la pression (accelerer, laisser souffler) et l'explique aux joueurs.
-- Estran compose les vagues. A verifier d'abord: ignorer la route et compter en tours plutot qu'en temps. Si cela s'adapte mal, un deck de horde melange suffit.
+- Estran compose les vagues: la route est ignoree, la progression est le numero de la vague.
 - Prerequis avant distribution: licence d'Estran decidee.
 
 **Tests first (avant implementation)**:

@@ -148,6 +148,10 @@ pub struct Player {
     pub kept: bool,
     #[prost(bool, tag = "7")]
     pub conceded: bool,
+    /// Played by the server: the Horde. Its library is its life. The other players are together against
+    /// it, and act on its cards as on their own, since nobody is there to do it.
+    #[prost(bool, tag = "8")]
+    pub automatic: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ZoneView {
@@ -253,7 +257,7 @@ pub struct Command {
     pub client_cmd_id: ::prost::alloc::string::String,
     #[prost(
         oneof = "command::Action",
-        tags = "2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30"
+        tags = "2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31"
     )]
     pub action: ::core::option::Option<command::Action>,
 }
@@ -319,6 +323,8 @@ pub mod command {
         MarkDamage(super::MarkDamage),
         #[prost(message, tag = "30")]
         Concede(super::Concede),
+        #[prost(message, tag = "31")]
+        Announce(super::Announce),
     }
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
@@ -356,6 +362,9 @@ pub struct MoveTop {
     pub to: i32,
     #[prost(bool, tag = "3")]
     pub face_down: bool,
+    /// Whose library. 0: one's own. Otherwise that of an automatic player, such as to deal it damage.
+    #[prost(uint32, tag = "4")]
+    pub seat: u32,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct Shuffle {}
@@ -528,6 +537,13 @@ pub struct MarkDamage {
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct Concede {}
+/// By an automatic player only: what it is about to do and why, in codes separated by spaces, such as
+/// "ease fast-loss". The clients have the words.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct Announce {
+    #[prost(string, tag = "1")]
+    pub text: ::prost::alloc::string::String,
+}
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct Happened {
     #[prost(enumeration = "happened::Kind", tag = "1")]
@@ -539,7 +555,7 @@ pub struct Happened {
     /// Results of a roll.
     #[prost(uint32, repeated, tag = "4")]
     pub rolls: ::prost::alloc::vec::Vec<u32>,
-    /// Chat, or kind of counter.
+    /// Chat, kind of counter, or codes of an announcement.
     #[prost(string, tag = "5")]
     pub text: ::prost::alloc::string::String,
     /// Objects concerned that did not move, among those the reader sees.
@@ -591,6 +607,7 @@ pub mod happened {
         Blockers = 25,
         Damage = 26,
         Concede = 27,
+        Announce = 28,
     }
     impl Kind {
         /// String value of the enum field names used in the ProtoBuf definition.
@@ -627,6 +644,7 @@ pub mod happened {
                 Self::Blockers => "KIND_BLOCKERS",
                 Self::Damage => "KIND_DAMAGE",
                 Self::Concede => "KIND_CONCEDE",
+                Self::Announce => "KIND_ANNOUNCE",
             }
         }
         /// Creates an enum from field names used in the ProtoBuf definition.
@@ -660,6 +678,7 @@ pub mod happened {
                 "KIND_BLOCKERS" => Some(Self::Blockers),
                 "KIND_DAMAGE" => Some(Self::Damage),
                 "KIND_CONCEDE" => Some(Self::Concede),
+                "KIND_ANNOUNCE" => Some(Self::Announce),
                 _ => None,
             }
         }

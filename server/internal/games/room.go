@@ -25,6 +25,8 @@ const (
 	// Messages waiting for a slow player before they are disconnected.
 	maxWaiting = 256
 	writeLimit = 10 * time.Second
+	// To carry out a command.
+	commandLimit = 5 * time.Second
 )
 
 // room is a game in memory. Commands go through it one at a time, whoever sends them.
@@ -44,6 +46,14 @@ type room struct {
 	players  map[*player]bool
 	savedSeq uint64
 	idle     *time.Timer
+
+	// Seat of the horde, or 0. What it remembers, what it is about to do, and whether it will soon.
+	horde  uint32
+	memory []byte
+	next   *pb.Command
+	waking bool
+	// The journal may hold a command the room has not seen: it must be read again.
+	inDoubt bool
 }
 
 // player is one connection. A user may have several.
@@ -67,7 +77,7 @@ func (s *Service) room(ctx context.Context, g Game) (*room, error) {
 	}
 	r := s.rooms[g.ID]
 	if r == nil {
-		r = &room{s: s, id: g.ID, game: g, players: map[*player]bool{}, closed: true}
+		r = &room{s: s, id: g.ID, game: g, players: map[*player]bool{}, closed: true, horde: uint32(g.SeatOf(hordeID))}
 		s.rooms[g.ID] = r
 		// Taken before anyone else can see the room: they wait until it is loaded.
 		r.mu.Lock()
@@ -102,7 +112,7 @@ func (r *room) load(ctx context.Context) error {
 	if !found {
 		last = Snapshot{State: r.game.Start}
 	}
-	r.state, r.seq, r.savedSeq = last.State, last.Seq, last.Seq
+	r.state, r.seq, r.savedSeq, r.memory = last.State, last.Seq, last.Seq, last.Memory
 	if r.done, err = r.s.Store.Commands(ctx, r.id); err != nil {
 		return err
 	}
@@ -132,6 +142,13 @@ func (r *room) load(ctx context.Context) error {
 		}
 		r.apply(res, e)
 	}
+	if r.horde != 0 && r.game.Status != Finished {
+		thought, err := r.s.think(ctx, r.state, r.horde, r.memory)
+		if err != nil {
+			return err
+		}
+		r.next = thought.Command
+	}
 	return nil
 }
 
@@ -141,7 +158,7 @@ func (r *room) apply(res *enginepb.Response, e Entry) {
 		event.GameId, event.EventId, event.TsMs = r.id, e.EventID, e.At.UnixMilli()
 	}
 	res.Events[r.game.SeatOf(e.ActorID)-1].ClientCmdId = e.ClientCmdID
-	r.state, r.seq = res.State, res.Seq
+	r.state, r.seq, r.memory = res.State, res.Seq, e.Memory
 	r.recent = append(r.recent, res.Events)
 	if len(r.recent) > keptEvents {
 		r.recent = slices.Clone(r.recent[len(r.recent)-keptEvents:])
@@ -181,6 +198,7 @@ func (r *room) join(ctx context.Context, p *player, lastSeq uint64) error {
 	r.idle.Stop()
 	r.players[p] = true
 	r.sayPresence()
+	r.wake(r.s.HordeDelay)
 	return nil
 }
 
@@ -199,6 +217,9 @@ func (r *room) quit(p *player) {
 
 func (r *room) sayPresence() {
 	var seats []uint32
+	if r.horde != 0 {
+		seats = append(seats, r.horde)
+	}
 	for p := range r.players {
 		if !slices.Contains(seats, uint32(p.seat)) {
 			seats = append(seats, uint32(p.seat))
@@ -249,44 +270,65 @@ func (r *room) command(p *player, c *pb.Command) {
 	}
 
 	// Not the life of the connection: a command under way is finished even if its player leaves.
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), commandLimit)
 	defer cancel()
-	apply := &enginepb.Apply{Seat: uint32(p.seat), Command: c, Seed: newSeed()}
+	seq, refusal := r.do(ctx, p.userID, uint32(p.seat), id, c)
+	if refusal != nil {
+		r.refuse(p, id, refusal.Code, refusal.Message)
+		if r.inDoubt {
+			r.shut()
+		}
+		return
+	}
+	ack(seq)
+}
+
+// do carries out a command: the engine, the horde, the journal, then the players.
+func (r *room) do(ctx context.Context, actor string, seat uint32, id string, c *pb.Command) (uint64, *pb.Error) {
+	refused := func(code pb.ErrorCode, message string) (uint64, *pb.Error) {
+		return 0, &pb.Error{Code: code, Message: message}
+	}
+	unavailable := func(err error) (uint64, *pb.Error) {
+		log.Printf("game %s: %v", r.id, err)
+		return refused(pb.ErrorCode_ERROR_CODE_UNAVAILABLE, "try again")
+	}
+	apply := &enginepb.Apply{Seat: seat, Command: c, Seed: newSeed()}
 	journal, err := proto.Marshal(apply)
 	if err != nil {
-		r.refuse(p, id, pb.ErrorCode_ERROR_CODE_MALFORMED, "unreadable command")
-		return
+		return refused(pb.ErrorCode_ERROR_CODE_MALFORMED, "unreadable command")
 	}
-	apply.State = r.state
+	apply.State, apply.View = r.state, r.horde
 	res, err := r.s.Engine.Do(ctx, &enginepb.Request{Kind: &enginepb.Request_Apply{Apply: apply}})
 	if err != nil {
-		log.Printf("game %s: %v", r.id, err)
-		r.refuse(p, id, pb.ErrorCode_ERROR_CODE_UNAVAILABLE, "try again")
-		return
+		return unavailable(err)
 	}
 	if res.Error != nil {
-		r.refuse(p, id, res.Error.Code, res.Error.Message)
-		return
+		return refused(res.Error.Code, res.Error.Message)
+	}
+	thought := &enginepb.Thought{}
+	if r.horde != 0 {
+		// Before the journal, which keeps what it remembers: without an answer, nothing has happened.
+		thought, err = r.s.Horde.Think(ctx, &enginepb.Think{Seat: r.horde, View: res.Views[0], Event: res.Events[r.horde-1], Memory: r.memory})
+		if err != nil {
+			return unavailable(err)
+		}
 	}
 
 	entry := Entry{
-		Seq: res.Seq, EventID: rand.Text(), ActorID: p.userID, ClientCmdID: id, Type: typeOf(c),
-		Command: journal, Digest: digest(res.State), At: r.s.now(),
+		Seq: res.Seq, EventID: rand.Text(), ActorID: actor, ClientCmdID: id, Type: typeOf(c),
+		Command: journal, Digest: digest(res.State), At: r.s.now(), Memory: thought.Memory,
 	}
 	if err := r.s.Store.Append(ctx, r.id, entry); err != nil {
 		// It may have been written all the same. Only the journal knows: read it again.
-		log.Printf("game %s: journal: %v", r.id, err)
-		r.refuse(p, id, pb.ErrorCode_ERROR_CODE_UNAVAILABLE, "try again")
-		r.shut()
-		return
+		r.inDoubt = true
+		return unavailable(fmt.Errorf("journal: %w", err))
 	}
 	r.apply(res, entry)
-	r.done[[2]string{p.userID, id}] = res.Seq
+	r.next = thought.Command
+	r.done[[2]string{actor, id}] = res.Seq
 	for each := range r.players {
 		r.send(each, &pb.ServerMessage{Kind: &pb.ServerMessage_Event{Event: res.Events[each.seat-1]}})
 	}
-	ack(res.Seq)
-
 	if res.Finished && r.game.Status != Finished {
 		if err := r.s.Store.Finish(ctx, r.id, int(res.Winner), r.s.now()); err != nil {
 			log.Printf("game %s: finish: %v", r.id, err)
@@ -297,6 +339,8 @@ func (r *room) command(p *player, c *pb.Command) {
 	if r.seq-r.savedSeq >= snapshotEvery {
 		r.save(ctx)
 	}
+	r.wake(r.s.HordeDelay)
+	return res.Seq, nil
 }
 
 // typeOf names the action, for the one who reads the journal.
@@ -310,7 +354,7 @@ func (r *room) save(ctx context.Context) {
 	if r.seq == r.savedSeq {
 		return
 	}
-	if err := r.s.Store.SaveSnapshot(ctx, r.id, Snapshot{r.seq, r.state}, r.s.now()); err != nil {
+	if err := r.s.Store.SaveSnapshot(ctx, r.id, Snapshot{r.seq, r.state, r.memory}, r.s.now()); err != nil {
 		log.Printf("game %s: snapshot: %v", r.id, err)
 		return
 	}

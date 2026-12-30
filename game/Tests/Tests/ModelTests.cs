@@ -7,6 +7,7 @@ using Google.Protobuf;
 using Mtg.Core;
 using Mtg.Protocol;
 using Xunit;
+using Object = Mtg.Protocol.Object;
 
 namespace Mtg.Tests
 {
@@ -24,9 +25,9 @@ namespace Mtg.Tests
 
         public static ServerMessage Server(string name) => ServerMessage.Parser.ParseFrom(Bytes(name + ".bin"));
 
-        public static List<ServerMessage> Game()
+        public static List<ServerMessage> Game(string file = "game")
         {
-            var data = Bytes("game.frames");
+            var data = Bytes(file + ".frames");
             var all = new List<ServerMessage>();
             for (var i = 0; i < data.Length;)
             {
@@ -81,11 +82,13 @@ namespace Mtg.Tests
             Assert.Equal(8ul, m.Seq);
         }
 
-        [Fact]
-        public void A_whole_real_game_ends_in_the_state_the_server_has()
+        [Theory]
+        [InlineData("game")]
+        [InlineData("horde")]
+        public void A_whole_real_game_ends_in_the_state_the_server_has(string file)
         {
             var m = new GameModel();
-            var all = Golden.Game();
+            var all = Golden.Game(file);
             foreach (var message in all.Take(all.Count - 1))
             {
                 if (message.Snapshot != null) m.Load(message.Snapshot);
@@ -133,11 +136,13 @@ namespace Mtg.Tests
             Assert.True(places.Single(p => p.Id == 11).FaceUp);
         }
 
-        [Fact]
-        public void A_whole_game_always_has_places_with_distinct_keys()
+        [Theory]
+        [InlineData("game")]
+        [InlineData("horde")]
+        public void A_whole_game_always_has_places_with_distinct_keys(string file)
         {
             var m = new GameModel();
-            foreach (var message in Golden.Game())
+            foreach (var message in Golden.Game(file))
             {
                 if (message.Snapshot != null) m.Load(message.Snapshot);
                 if (message.Event != null) m.Apply(message.Event);
@@ -215,6 +220,85 @@ namespace Mtg.Tests
         }
     }
 
+    /// The reader, a partner, and the horde that attacks both.
+    public class HordeTests
+    {
+        static GameModel Model()
+        {
+            var m = Golden.Model(true);
+            var v = m.View;
+            v.Players.Add(new Player { Seat = 3, Name = "Horde", Automatic = true, Kept = true });
+            v.Turn.Active = 3;
+            Object Zombie(uint id, uint target) => new Object
+            {
+                Id = id, Owner = 3, Controller = 3, Zone = Zone.Battlefield, Attacking = target,
+                Card = new Card { Name = "Zombie", TypeLine = "Creature", Power = "2" }, Counters = { ["+1/+1"] = 1 },
+            };
+            var e = new Event { Seq = m.Seq + 1, Objects = { Zombie(100, 1), Zombie(101, 1), Zombie(102, 2) } };
+            var field = m.Zone(0, Zone.Battlefield).Clone();
+            field.Ids.Add(new uint[] { 100, 101, 102 });
+            field.Count += 3;
+            e.Zones.Add(field);
+            m.Apply(e);
+            return m;
+        }
+
+        [Fact]
+        public void The_players_act_on_its_cards_and_only_attack_it()
+        {
+            var m = Model();
+            var keys = CardActions.For(m, 100).Select(a => a.Key).ToArray();
+            Assert.Contains("to_graveyard", keys);
+            Assert.Contains("add_damage", keys);
+            Assert.DoesNotContain("to_hand", keys);
+            Assert.DoesNotContain("attack", keys);
+            m.View.Turn.Active = 1;
+            Assert.Equal(3u, CardActions.For(m, 12).Single(a => a.Key == "attack").Command.DeclareAttackers.Attackers[0].Seat);
+        }
+
+        [Fact]
+        public void Only_unblocked_attackers_of_the_reader_hurt()
+        {
+            var m = Model();
+            Assert.Equal(6, m.Damage);
+            m.Find(12).Blocking = 100;
+            Assert.Equal(3, m.Damage);
+        }
+
+        [Fact]
+        public void It_is_opposite_and_one_can_look_at_the_partner_instead()
+        {
+            var m = Model();
+            Assert.Contains(Layout.All(m), p => p.Id == 100);
+            Assert.DoesNotContain(Layout.All(m), p => p.Seat == 2);
+            m.Facing = 2;
+            Assert.DoesNotContain(Layout.All(m), p => p.Seat == 3);
+            Assert.Contains(Layout.All(m), p => p.Seat == 2);
+        }
+
+        [Fact]
+        public void The_players_win_together()
+        {
+            var m = Model();
+            Assert.False(m.Won);
+            m.View.Outcome = new Outcome { Finished = true, Winner = 2 };
+            Assert.True(m.Won);
+            m.View.Outcome.Winner = 3;
+            Assert.False(m.Won);
+        }
+
+        [Fact]
+        public void What_it_does_and_why_is_told_in_words()
+        {
+            var e = new Event { Actor = 3, Happened = new Happened { Kind = Happened.Types.Kind.Announce, Text = "ease fast-loss low-life" } };
+            Assert.Equal("Horde: slows down (you are losing life very fast, you have little life left)", new Texts("en").Tell(e, Model()));
+            // Every reason of the rules of the horde has its text.
+            var reasons = Golden.Lines("horde/content/pressure.rules").Where(l => l.Trim().StartsWith("then set ")).Select(l => l.Trim().Split(' ')[2]).ToList();
+            Assert.NotEmpty(reasons);
+            foreach (var word in reasons.SelectMany(r => r.Split('-', 2)).Concat(new[] { "wait", "steady" })) Assert.True(Texts.French.ContainsKey("horde_" + word), word);
+        }
+    }
+
     public class TextTests
     {
         [Fact]
@@ -253,18 +337,21 @@ namespace Mtg.Tests
             Assert.Equal("Zoé : {name} {zone}", new Texts("fr").Tell(e, m));
         }
 
-        [Fact]
-        public void Every_event_of_a_real_game_can_be_told()
+        [Theory]
+        [InlineData("game")]
+        [InlineData("horde")]
+        public void Every_event_of_a_real_game_can_be_told(string file)
         {
             var m = new GameModel();
             var t = new Texts("fr");
-            foreach (var message in Golden.Game())
+            foreach (var message in Golden.Game(file))
             {
                 if (message.Snapshot != null) m.Load(message.Snapshot);
                 if (message.Event == null) continue;
                 m.Apply(message.Event);
                 var line = t.Tell(message.Event, m);
                 Assert.DoesNotContain("{", line);
+                Assert.DoesNotContain("horde_", line);
                 Assert.StartsWith(m.Player(message.Event.Actor).Name, line);
             }
         }

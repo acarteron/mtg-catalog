@@ -90,10 +90,15 @@ impl Table {
             }
             Action::Move(a) => self.move_objects(seat, a),
             Action::MoveTop(a) => {
-                let n = self.available(seat, a.count, Zone::Library)?;
+                let whose = if a.seat == 0 { seat } else { a.seat };
+                ensure(self.seats().contains(&whose), "no such seat")?;
+                if whose != seat && !self.player(whose).automatic {
+                    return refuse(ErrorCode::NotYours, "it belongs to another player");
+                }
+                let n = self.available(whose, a.count, Zone::Library)?;
                 let to = zone_of(a.to)?;
                 ensure(to != Zone::Library, "it is already there")?;
-                let ids = self.player(seat).library[..n].to_vec();
+                let ids = self.player(whose).library[..n].to_vec();
                 let how = Arrival {
                     face_down: a.face_down,
                     ..Default::default()
@@ -399,12 +404,32 @@ impl Table {
             Action::Concede(_) => {
                 self.player_mut(seat).conceded = true;
                 let left: Vec<Seat> = self.seats().filter(|s| !self.player(*s).conceded).collect();
-                if let [winner] = left[..] {
-                    (self.finished, self.winner) = (true, winner);
+                // Against a horde the players are one side: the first one left stands for all.
+                let horde = self.players.iter().any(|p| p.automatic);
+                let sides: BTreeSet<Seat> = left
+                    .iter()
+                    .map(|&s| {
+                        if horde {
+                            self.player(s).automatic.into()
+                        } else {
+                            s
+                        }
+                    })
+                    .collect();
+                if sides.len() == 1 {
+                    (self.finished, self.winner) = (true, left[0]);
                 } else if self.active == seat {
                     self.next_turn();
                 }
                 Ok(happened(Kind::Concede))
+            }
+            Action::Announce(a) => {
+                ensure(self.player(seat).automatic, "for automatic players only")?;
+                text(&a.text, 200)?;
+                Ok(Happened {
+                    text: a.text.clone(),
+                    ..happened(Kind::Announce)
+                })
             }
         }
     }
@@ -421,7 +446,8 @@ impl Table {
 
     fn mine(&mut self, seat: Seat, id: Id) -> Result<&mut Object> {
         let o = self.visible(seat, id)?;
-        if o.owner != seat && o.controller != seat {
+        let whose = [o.owner, o.controller];
+        if !whose.contains(&seat) && !whose.iter().any(|&s| self.player(s).automatic) {
             return refuse(ErrorCode::NotYours, "it belongs to another player");
         }
         Ok(self.objects.get_mut(&id).expect("seen above"))

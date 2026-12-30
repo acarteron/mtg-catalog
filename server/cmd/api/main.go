@@ -131,6 +131,12 @@ func serve(ctx context.Context, cfg config.Config, ln net.Listener) error {
 	rooms := &games.Service{
 		Store: games.NewStore(client.Database(cfg.MongoDB)), Engine: engine, Decks: deckbox, Releases: store,
 		Now: time.Now, PingEvery: 15 * time.Second, IdleAfter: 5 * time.Minute,
+		Names: catalog, HordeDelay: 800 * time.Millisecond,
+	}
+	if cfg.HordeSocket != "" {
+		horde := games.NewEngine(cfg.HordeSocket)
+		defer horde.Close()
+		rooms.Horde = horde
 	}
 	// Before the Mongo client closes: the games under way are saved.
 	defer rooms.Close()

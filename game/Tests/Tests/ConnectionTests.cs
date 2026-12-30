@@ -169,6 +169,15 @@ namespace Mtg.Tests
         }
 
         [Fact]
+        public async Task Creates_a_game_against_the_horde()
+        {
+            http.Answer = @"{""id"":""g"",""mode"":""horde"",""status"":""waiting"",""size"":2,""players"":[]}";
+            var g = await Api().CreateHorde("Zoé", "d", "9e", 2, "a-key-to-retry");
+            Assert.Equal(("horde", 2), (g.Mode, g.Size));
+            Assert.Equal(@"{""name"":""Zoé"",""deck_id"":""d"",""rules_profile"":""9e"",""mode"":""horde"",""players"":2}", http.Body);
+        }
+
+        [Fact]
         public async Task Gives_the_code_of_an_error_with_its_cards()
         {
             http.Status = HttpStatusCode.BadRequest;

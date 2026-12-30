@@ -303,8 +303,11 @@ export interface paths {
         get: operations["listGames"];
         put?: never;
         /**
-         * Create a game and wait for the other player
-         * @description The deck is copied: later changes do not touch the game. A deck with cards that were not released
+         * Create a game and wait for the other players
+         * @description Against the horde, one to three players play together. Alone, the game starts at once. A server
+         *     without the horde answers engine_unavailable.
+         *
+         *     The deck is copied: later changes do not touch the game. A deck with cards that were not released
          *     yet in the rules version is refused with cards_not_allowed. The same request sent again with the
          *     same key creates nothing more.
          */
@@ -325,7 +328,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Take the last seat of a game, which starts it
+         * Take the next seat of a game. The last one starts it
          * @description Joining again a game one is in returns it.
          */
         post: operations["joinGame"];
@@ -365,7 +368,7 @@ export interface paths {
         get: operations["getGame"];
         put?: never;
         post?: never;
-        /** Remove a game nobody joined yet */
+        /** Remove a game that has not started. Only for its creator */
         delete: operations["cancelGame"];
         options?: never;
         head?: never;
@@ -428,14 +431,16 @@ export interface components {
             /** @description To give to the other player. */
             code: string;
             /** @enum {string} */
-            mode: "sandbox";
+            mode: "sandbox" | "horde";
             rules_profile: string;
             /** @enum {string} */
             status: "waiting" | "active" | "finished";
             /** @description Of the user. */
             seat: number;
-            /** @description Seat of the winner, 0 for none. */
+            /** @description Seat of the winner, 0 for none. Against the horde, any other seat means that the players won together. */
             winner: number;
+            /** @description Users the game waits for. */
+            size: number;
             players: {
                 seat: number;
                 name: string;
@@ -1292,10 +1297,17 @@ export interface operations {
                     name: string;
                     deck_id: string;
                     /**
-                     * @description See /api/games/profiles
-                     * @example current
+                     * @description See /api/games/profiles. The latest rules when absent.
+                     * @default current
                      */
-                    rules_profile: string;
+                    rules_profile?: string;
+                    /**
+                     * @default sandbox
+                     * @enum {string}
+                     */
+                    mode?: "sandbox" | "horde";
+                    /** @description Users in the game. Always 2 in a sandbox. Against the horde, 1 when absent. */
+                    players?: number;
                 };
             };
         };
@@ -1313,6 +1325,7 @@ export interface operations {
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
             500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     joinGame: {
@@ -1417,6 +1430,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];

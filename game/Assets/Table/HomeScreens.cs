@@ -123,6 +123,11 @@ namespace Mtg.Table
                 if (g.Status == "waiting") await LoadGames();
                 else App.Show(new TableScreen(App, g));
             });
+            // 0: against another player. Otherwise, the number of players against the horde.
+            var horde = 0;
+            Task<GameInfo> Create() => horde == 0
+                ? App.Api.CreateGame(name.value.Trim(), deck.Id, profile.Id, key)
+                : App.Api.CreateHorde(name.value.Trim(), deck.Id, profile.Id, horde, key);
             Ui.Clear(start, name,
                 Ui.Choice(T["deck"], found, d => $"{d.Name} ({d.Size})", d => deck = d, Math.Max(0, last)),
                 Ui.Choice(T["rules"], profiles, p => p.ReleasedAt == null ? p.Name : $"{p.Name} ({p.ReleasedAt.Substring(0, 4)})", p =>
@@ -131,7 +136,8 @@ namespace Mtg.Table
                     About();
                 }),
                 about,
-                Ui.Row(Ui.Button(T["create"], () => Go(() => App.Api.CreateGame(name.value.Trim(), deck.Id, profile.Id, key)), Ui.Accent)),
+                Ui.Choice(T["mode"], new List<int> { 0, 1, 2, 3 }, n => n == 0 ? T["mode_sandbox"] : T["mode_horde"].Replace("{n}", n.ToString()), n => horde = n),
+                Ui.Row(Ui.Button(T["create"], () => Go(Create), Ui.Accent)),
                 Ui.Row(Ui.Grow(code), Ui.Button(T["join"], () => Go(() => App.Api.JoinGame(code.value.Trim().ToUpperInvariant(), name.value.Trim(), deck.Id)), Ui.Accent)));
         }
 
@@ -150,8 +156,10 @@ namespace Mtg.Table
         VisualElement Line(GameInfo g)
         {
             var who = string.Join(" / ", g.Players.Select(p => p.Name));
-            var line = Ui.Paint(Ui.Row(Ui.Grow(Ui.Text($"{who}\n{T[g.Status].Replace("{code}", g.Code)}"))), Ui.Raised);
+            var line = Ui.Paint(Ui.Row(Ui.Grow(Ui.Text($"{who}\n{T[g.Status].Replace("{code}", g.Code).Replace("{n}", (g.Size - g.Players.Count).ToString())}"))), Ui.Raised);
             line.style.marginBottom = 6;
+            // Only its creator can remove it.
+            if (g.Status == "waiting" && g.Seat != 1) return line;
             if (g.Status == "waiting")
                 line.Add(Ui.Button(T["cancel"], () => App.Run(async () =>
                 {

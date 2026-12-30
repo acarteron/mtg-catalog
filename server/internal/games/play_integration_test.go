@@ -55,6 +55,10 @@ type table struct {
 	web    *httptest.Server
 	store  games.Store
 	ping   time.Duration
+	// Only with the horde.
+	horde    string
+	hordeCmd *exec.Cmd
+	delay    time.Duration
 }
 
 func newTable(t *testing.T) *table {
@@ -98,7 +102,10 @@ func (t *table) stopEngine() {
 }
 
 func (t *table) start() {
-	t.s = &games.Service{Store: t.store, Engine: games.NewEngine(t.socket), Decks: oneDeck{}, Releases: cards.NewStore(t.db), Now: time.Now, PingEvery: t.ping, IdleAfter: time.Minute}
+	t.s = &games.Service{Store: t.store, Engine: games.NewEngine(t.socket), Decks: oneDeck{}, Releases: cards.NewStore(t.db), Now: time.Now, PingEvery: t.ping, IdleAfter: time.Minute, Names: zombies{}, HordeDelay: t.delay}
+	if t.horde != "" {
+		t.s.Horde = games.NewEngine(t.horde)
+	}
 	// The token is the user.
 	t.web = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if err := t.s.Connect(w, r, strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "), r.URL.Path[1:]); err != nil {
@@ -121,7 +128,7 @@ func (t *table) must(err error) {
 // game starts a game between ann and bob.
 func (t *table) game() games.Game {
 	t.Helper()
-	g, err := t.s.Create(t.ctx, "ann", "key-of-ann", "Ann", "d", games.Current)
+	g, err := t.s.Create(t.ctx, "ann", "key-of-ann", games.New{Name: "Ann", DeckID: "d", Profile: games.Current})
 	t.must(err)
 	g, err = t.s.Join(t.ctx, "bob", strings.ToLower(g.Code), "Bob", "d")
 	t.must(err)
@@ -151,13 +158,13 @@ func size(c *gameclient.Client, seat uint32, z pb.Zone) int {
 
 func TestJoin_TwoPlayersAndNoMore(t0 *testing.T) {
 	t := newTable(t0)
-	ann, err := t.s.Create(t.ctx, "ann", "key-of-ann", "Ann", "d", "9ed")
+	ann, err := t.s.Create(t.ctx, "ann", "key-of-ann", games.New{Name: "Ann", DeckID: "d", Profile: "9ed"})
 	if err == nil {
 		t.Fatal("releases are unknown here: the 9th edition must be refused")
 	}
-	ann, err = t.s.Create(t.ctx, "ann", "key-of-ann", "Ann", "d", games.Current)
+	ann, err = t.s.Create(t.ctx, "ann", "key-of-ann", games.New{Name: "Ann", DeckID: "d", Profile: games.Current})
 	t.must(err)
-	if again, err := t.s.Create(t.ctx, "ann", "key-of-ann", "Ann", "d", games.Current); err != nil || again.ID != ann.ID {
+	if again, err := t.s.Create(t.ctx, "ann", "key-of-ann", games.New{Name: "Ann", DeckID: "d", Profile: games.Current}); err != nil || again.ID != ann.ID {
 		t.Fatalf("created twice: %v", err)
 	}
 	if g, err := t.s.Join(t.ctx, "ann", ann.Code, "Ann", "d"); err != nil || g.Status != games.Waiting {

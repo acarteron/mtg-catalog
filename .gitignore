@@ -28,3 +28,10 @@ server/api
 
 # rules engine
 rules/target/
+
+# horde: vendor/ holds sources that are not public
+horde/target/
+horde/vendor/
+
+# Written by Unity, unreadable: not published without knowing what it holds.
+game/ProjectSettings/PackageManager.policy

@@ -68,9 +68,11 @@ namespace Mtg.Core
         public static List<Spot> All(GameModel m)
         {
             var all = new List<Spot>();
+            // Two sides of the table: the reader and the one opposite. The others play out of sight.
             foreach (var p in m.View.Players)
             {
                 var mine = p.Seat == m.You;
+                if (!mine && p.Seat != m.Facing) continue;
                 foreach (var zone in new[] { Zone.Library, Zone.Graveyard, Zone.Exile, Zone.Command }) AddPile(all, m, p.Seat, zone, mine);
                 AddHand(all, m, p.Seat, mine);
             }
@@ -78,7 +80,7 @@ namespace Mtg.Core
             foreach (var id in m.Zone(0, Zone.Battlefield).Ids)
             {
                 var o = m.Find(id);
-                if (o == null) continue;
+                if (o == null || (o.Controller != m.You && o.Controller != m.Facing)) continue;
                 var place = OnField(o.X, o.Y, o.Controller == m.You);
                 // An attacker steps forward, and a card attached goes with the one that carries it.
                 if (o.Attacking != 0 || o.Blocking != 0) place.Z += place.Far ? -0.45f : 0.45f;

@@ -37,13 +37,15 @@ namespace Mtg.Core
             }
 
             var table = o.Zone == Zone.Battlefield || o.Zone == Zone.Stack;
-            if (o.Owner == m.You || o.Controller == m.You)
+            if (m.Mine(o))
             {
+                // The horde has neither a hand nor a commander.
+                var horde = m.Player(o.Owner).Automatic;
                 if (o.Zone == Zone.Battlefield) OnBattlefield(m, o, Add);
                 if (o.Zone != Zone.Battlefield) To("to_battlefield", Zone.Battlefield);
                 if (!table) To("to_stack", Zone.Stack);
                 To("to_graveyard", Zone.Graveyard);
-                To("to_hand", Zone.Hand);
+                if (!horde) To("to_hand", Zone.Hand);
                 To("to_exile", Zone.Exile);
                 To("to_library_top", Zone.Library);
                 To("to_library_bottom", Zone.Library, bottom: true);
@@ -52,7 +54,7 @@ namespace Mtg.Core
                     To("face_down", Zone.Battlefield, faceDown: true);
                     Add("reveal", new Command { Reveal = new Reveal { Ids = { id } } });
                 }
-                if (!o.Token) To("to_command", Zone.Command);
+                if (!o.Token && !horde) To("to_command", Zone.Command);
                 if (table)
                 {
                     Add(o.FaceDown ? "turn_up" : "turn_down", new Command { TurnOver = new TurnOver { Id = id, FaceDown = !o.FaceDown, Turned = o.Turned } });

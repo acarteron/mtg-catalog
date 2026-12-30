@@ -31,6 +31,7 @@ pub fn setup(size: u32, mulligan: Mulligan) -> Setup {
     };
     let seats = (1..=2)
         .map(|s| Seat {
+            automatic: false,
             name: format!("Player {s}"),
             piles: (0..size)
                 .map(|i| pile(s, i, LIB))

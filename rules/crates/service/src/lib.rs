@@ -7,15 +7,25 @@ use mtg_proto::game::{Error, ErrorCode};
 use mtg_table::{Refused, Table};
 use std::io::{self, Read, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
+use std::process::ExitCode;
+use std::{env, fs};
 
 const MAX_FRAME: u32 = 16 << 20;
 
 /// Answers each connection in its own thread, forever.
 pub fn serve(listener: &UnixListener) -> io::Result<()> {
+    serve_with(listener, answer)
+}
+
+/// The same for another program with the same frames.
+pub fn serve_with<M: Message + 'static>(
+    listener: &UnixListener,
+    answer: fn(&[u8]) -> M,
+) -> io::Result<()> {
     for stream in listener.incoming() {
         let stream = stream?;
         std::thread::spawn(move || {
-            if let Err(e) = answer_all(stream) {
+            if let Err(e) = answer_all(stream, answer) {
                 eprintln!("connection: {e}");
             }
         });
@@ -23,7 +33,7 @@ pub fn serve(listener: &UnixListener) -> io::Result<()> {
     Ok(())
 }
 
-fn answer_all(mut s: UnixStream) -> io::Result<()> {
+fn answer_all<M: Message>(mut s: UnixStream, answer: fn(&[u8]) -> M) -> io::Result<()> {
     while let Some(request) = read_frame(&mut s)? {
         write_frame(&mut s, &answer(&request))?;
     }
@@ -128,8 +138,50 @@ fn apply(a: &Apply) -> Result<Response, Refused> {
         state: after.write(),
         seq: after.seq(),
         events,
+        views: after
+            .seats()
+            .filter(|&s| s == a.view)
+            .map(|s| after.view(s))
+            .collect(),
         finished: after.finished(),
         winner: after.winner(),
         ..Default::default()
     })
+}
+
+/// A program that listens on the socket named by a variable, or with `ping`, tells if one does.
+pub fn program(
+    name: &str,
+    variable: &str,
+    default: &str,
+    serve: fn(&UnixListener) -> io::Result<()>,
+) -> ExitCode {
+    let path = env::var(variable).unwrap_or_else(|_| default.into());
+    let result = match env::args().nth(1).as_deref() {
+        None => listen(&path).and_then(|listener| {
+            eprintln!("{name} listening on {path}");
+            serve(&listener)
+        }),
+        Some("ping") => UnixStream::connect(&path).map(|_| ()),
+        Some(_) => Err(io::Error::other(format!("usage: {name} [ping]"))),
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("{name}: {path}: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn listen(path: &str) -> io::Result<UnixListener> {
+    // Left by a process that was killed. A socket still in use is not taken over.
+    if UnixStream::connect(path).is_ok() {
+        return Err(io::Error::other("another one listens there"));
+    }
+    match fs::remove_file(path) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
+        _ => {}
+    }
+    UnixListener::bind(path)
 }

@@ -2,7 +2,8 @@
 //
 //	PASSWORD=... go run ./cmd/opponent -url https://localhost -email bot@example.com -code K7PQ2M
 //
-// Without -code it creates a game, says its code and waits.
+// Without -code it creates a game, says its code and waits. With -players 1, it plays alone against the
+// horde.
 package main
 
 import (
@@ -23,6 +24,7 @@ import (
 
 	"github.com/acarteron/mtg/server/internal/gameclient"
 	pb "github.com/acarteron/mtg/server/internal/gamepb"
+	"github.com/acarteron/mtg/server/internal/robot"
 )
 
 const deckName = "Opponent"
@@ -44,12 +46,13 @@ func main() {
 	email := flag.String("email", "", "account of the opponent")
 	code := flag.String("code", "", "game to join; none: create one")
 	profile := flag.String("rules", "current", "rules version of a game created")
+	players := flag.Int("players", 0, "create a game against the horde, for so many players")
 	delay := flag.Duration("delay", time.Second, "time between two actions")
 	record := flag.String("record", "", "file to write every message received to, then a new snapshot")
 	flag.Parse()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	if err := run(ctx, strings.TrimRight(*url, "/"), *email, os.Getenv("PASSWORD"), *code, *profile, *record, *delay); err != nil {
+	if err := run(ctx, strings.TrimRight(*url, "/"), *email, os.Getenv("PASSWORD"), *code, *profile, *record, *players, *delay); err != nil {
 		log.Fatal(err)
 	}
 }
@@ -86,7 +89,7 @@ func (a *api) call(ctx context.Context, method, path string, in, out any) error 
 	return json.Unmarshal(data, out)
 }
 
-func run(ctx context.Context, url, email, password, code, profile, record string, delay time.Duration) error {
+func run(ctx context.Context, url, email, password, code, profile, record string, players int, delay time.Duration) error {
 	a := &api{url: url}
 	var session struct{ Token string }
 	if err := a.call(ctx, "POST", "/api/auth/login", map[string]string{"email": email, "password": password}, &session); err != nil {
@@ -101,7 +104,11 @@ func run(ctx context.Context, url, email, password, code, profile, record string
 	if code != "" {
 		err = a.call(ctx, "POST", "/api/games/join", map[string]string{"code": code, "name": deckName, "deck_id": deck}, &game)
 	} else {
-		err = a.call(ctx, "POST", "/api/games", map[string]string{"name": deckName, "deck_id": deck, "rules_profile": profile}, &game)
+		in := map[string]any{"name": deckName, "deck_id": deck, "rules_profile": profile}
+		if players > 0 {
+			in["mode"], in["players"] = "horde", players
+		}
+		err = a.call(ctx, "POST", "/api/games", in, &game)
 	}
 	if err != nil {
 		return err
@@ -155,7 +162,7 @@ func play(ctx context.Context, url, token, record string, delay time.Duration) e
 		return err
 	}
 	defer func() { c.Close() }()
-	var p *player
+	var p *robot.Player
 	// Sent, and not answered yet. After a cut it is sent again: the server applies it once.
 	var pending *pb.Command
 	for {
@@ -182,10 +189,10 @@ func play(ctx context.Context, url, token, record string, delay time.Duration) e
 			return fmt.Errorf("refused: %s %s", e.Code, e.Message)
 		}
 		if p == nil && c.Seat != 0 {
-			p = newPlayer(c.Seat)
+			p = robot.New(c.Seat)
 		}
 		if e := m.GetEvent(); e != nil {
-			p.see(e)
+			p.See(e)
 		}
 		if c.View.GetOutcome().GetFinished() {
 			fmt.Printf("over at turn %d, won by seat %d\n", c.View.Turn.Number, c.View.Outcome.Winner)
@@ -197,7 +204,7 @@ func play(ctx context.Context, url, token, record string, delay time.Duration) e
 		if p == nil || pending != nil {
 			continue
 		}
-		if pending = p.next(c.View); pending == nil {
+		if pending = p.Next(c.View); pending == nil {
 			continue
 		}
 		if sleep(ctx, delay) != nil {

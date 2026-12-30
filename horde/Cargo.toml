@@ -1,0 +1,32 @@
+# Its own workspace, apart from /rules: Estran is private, and the rest must build without it.
+[workspace]
+
+[package]
+name = "mtg-horde"
+description = "The automatic opponent of the Horde mode."
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[[bin]]
+name = "horde"
+path = "src/main.rs"
+
+[dependencies]
+mtg-proto = { path = "../rules/crates/proto" }
+mtg-service = { path = "../rules/crates/service" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# What is wise, and why.
+tw-core = { git = "https://github.com/acarteron/Thalweg.git", rev = "ec1308bd5e24cae50cc75f1303f83d40921cbcd8" }
+tw-lang = { git = "https://github.com/acarteron/Thalweg.git", rev = "ec1308bd5e24cae50cc75f1303f83d40921cbcd8" }
+tw-markers = { git = "https://github.com/acarteron/Thalweg.git", rev = "ec1308bd5e24cae50cc75f1303f83d40921cbcd8" }
+# What a wave is made of.
+estran-core = { git = "ssh://git@github.com/acarteron/estran.git", rev = "729da374bf55665b1970b6e987cab3be8ccbee48" }
+
+[dev-dependencies]
+mtg-table = { path = "../rules/crates/table" }
+
+[profile.test]
+opt-level = 1

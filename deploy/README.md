@@ -56,6 +56,15 @@ To import now, for instance when a set comes out:
 docker compose exec api /api sync
 ```
 
+## Horde (optional)
+
+Games against the horde need one more service, which is off by default: one of its sources is in a private repository. With access to it:
+
+1. `../horde/vendor.sh`: copies the sources of its dependencies in `horde/vendor/`, which Git ignores.
+2. `COMPOSE_PROFILES=horde` in `.env`, then `./smoke.sh`.
+
+Do not give the image to anyone before the licence of that source is decided. Without the service, creating such a game answers `engine_unavailable`; everything else works.
+
 ## Game engine
 
 The `engine` service decides what happens in a game. It has no network and keeps nothing: the API gives it the state each time, through a socket on the `engine_socket` volume. Restarting it loses nothing; without it, only the games stop. Restarting the API cuts the games for a moment, then the clients connect again by themselves.
@@ -63,7 +72,7 @@ The `engine` service decides what happens in a game. It has no network and keeps
 ## Tests
 
 - `./smoke.sh`: starts the stack and checks `/healthz`, directly and through Caddy, and the web app. Without a `.env` it uses a secret for that run only.
-- `./test.sh`: builds the engine, then Go integration tests, backup and restore, in throwaway containers. It does not touch the stack or its data.
+- `./test.sh`: builds the engine (and the horde if `horde/vendor/` is there), then Go integration tests, backup and restore, in throwaway containers. It does not touch the stack or its data.
 
 ## Backups
 

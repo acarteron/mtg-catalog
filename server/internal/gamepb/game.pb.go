@@ -316,6 +316,7 @@ const (
 	Happened_KIND_BLOCKERS       Happened_Kind = 25
 	Happened_KIND_DAMAGE         Happened_Kind = 26
 	Happened_KIND_CONCEDE        Happened_Kind = 27
+	Happened_KIND_ANNOUNCE       Happened_Kind = 28
 )
 
 // Enum value maps for Happened_Kind.
@@ -349,6 +350,7 @@ var (
 		25: "KIND_BLOCKERS",
 		26: "KIND_DAMAGE",
 		27: "KIND_CONCEDE",
+		28: "KIND_ANNOUNCE",
 	}
 	Happened_Kind_value = map[string]int32{
 		"KIND_UNSPECIFIED":    0,
@@ -379,6 +381,7 @@ var (
 		"KIND_BLOCKERS":       25,
 		"KIND_DAMAGE":         26,
 		"KIND_CONCEDE":        27,
+		"KIND_ANNOUNCE":       28,
 	}
 )
 
@@ -406,7 +409,7 @@ func (x Happened_Kind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Happened_Kind.Descriptor instead.
 func (Happened_Kind) EnumDescriptor() ([]byte, []int) {
-	return file_mtg_game_v1_game_proto_rawDescGZIP(), []int{47, 0}
+	return file_mtg_game_v1_game_proto_rawDescGZIP(), []int{48, 0}
 }
 
 type ClientMessage struct {
@@ -1133,14 +1136,17 @@ func (x *View) GetOutcome() *Outcome {
 }
 
 type Player struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Seat          uint32                 `protobuf:"varint,1,opt,name=seat,proto3" json:"seat,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Life          int32                  `protobuf:"zigzag32,3,opt,name=life,proto3" json:"life,omitempty"`
-	Counters      map[string]int32       `protobuf:"bytes,4,rep,name=counters,proto3" json:"counters,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
-	Mulligans     uint32                 `protobuf:"varint,5,opt,name=mulligans,proto3" json:"mulligans,omitempty"`
-	Kept          bool                   `protobuf:"varint,6,opt,name=kept,proto3" json:"kept,omitempty"`
-	Conceded      bool                   `protobuf:"varint,7,opt,name=conceded,proto3" json:"conceded,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Seat      uint32                 `protobuf:"varint,1,opt,name=seat,proto3" json:"seat,omitempty"`
+	Name      string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Life      int32                  `protobuf:"zigzag32,3,opt,name=life,proto3" json:"life,omitempty"`
+	Counters  map[string]int32       `protobuf:"bytes,4,rep,name=counters,proto3" json:"counters,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
+	Mulligans uint32                 `protobuf:"varint,5,opt,name=mulligans,proto3" json:"mulligans,omitempty"`
+	Kept      bool                   `protobuf:"varint,6,opt,name=kept,proto3" json:"kept,omitempty"`
+	Conceded  bool                   `protobuf:"varint,7,opt,name=conceded,proto3" json:"conceded,omitempty"`
+	// Played by the server: the Horde. Its library is its life. The other players are together against
+	// it, and act on its cards as on their own, since nobody is there to do it.
+	Automatic     bool `protobuf:"varint,8,opt,name=automatic,proto3" json:"automatic,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1220,6 +1226,13 @@ func (x *Player) GetKept() bool {
 func (x *Player) GetConceded() bool {
 	if x != nil {
 		return x.Conceded
+	}
+	return false
+}
+
+func (x *Player) GetAutomatic() bool {
+	if x != nil {
+		return x.Automatic
 	}
 	return false
 }
@@ -1714,6 +1727,7 @@ type Command struct {
 	//	*Command_DeclareBlockers
 	//	*Command_MarkDamage
 	//	*Command_Concede
+	//	*Command_Announce
 	Action        isCommand_Action `protobuf_oneof:"action"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2024,6 +2038,15 @@ func (x *Command) GetConcede() *Concede {
 	return nil
 }
 
+func (x *Command) GetAnnounce() *Announce {
+	if x != nil {
+		if x, ok := x.Action.(*Command_Announce); ok {
+			return x.Announce
+		}
+	}
+	return nil
+}
+
 type isCommand_Action interface {
 	isCommand_Action()
 }
@@ -2144,6 +2167,10 @@ type Command_Concede struct {
 	Concede *Concede `protobuf:"bytes,30,opt,name=concede,proto3,oneof"`
 }
 
+type Command_Announce struct {
+	Announce *Announce `protobuf:"bytes,31,opt,name=announce,proto3,oneof"`
+}
+
 func (*Command_Draw) isCommand_Action() {}
 
 func (*Command_Move) isCommand_Action() {}
@@ -2201,6 +2228,8 @@ func (*Command_DeclareBlockers) isCommand_Action() {}
 func (*Command_MarkDamage) isCommand_Action() {}
 
 func (*Command_Concede) isCommand_Action() {}
+
+func (*Command_Announce) isCommand_Action() {}
 
 type Draw struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -2344,10 +2373,12 @@ func (x *Move) GetY() uint32 {
 
 // Moves the first cards of one's library without looking at them.
 type MoveTop struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Count         uint32                 `protobuf:"varint,1,opt,name=count,proto3" json:"count,omitempty"`
-	To            Zone                   `protobuf:"varint,2,opt,name=to,proto3,enum=mtg.game.v1.Zone" json:"to,omitempty"`
-	FaceDown      bool                   `protobuf:"varint,3,opt,name=face_down,json=faceDown,proto3" json:"face_down,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Count    uint32                 `protobuf:"varint,1,opt,name=count,proto3" json:"count,omitempty"`
+	To       Zone                   `protobuf:"varint,2,opt,name=to,proto3,enum=mtg.game.v1.Zone" json:"to,omitempty"`
+	FaceDown bool                   `protobuf:"varint,3,opt,name=face_down,json=faceDown,proto3" json:"face_down,omitempty"`
+	// Whose library. 0: one's own. Otherwise that of an automatic player, such as to deal it damage.
+	Seat          uint32 `protobuf:"varint,4,opt,name=seat,proto3" json:"seat,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2401,6 +2432,13 @@ func (x *MoveTop) GetFaceDown() bool {
 		return x.FaceDown
 	}
 	return false
+}
+
+func (x *MoveTop) GetSeat() uint32 {
+	if x != nil {
+		return x.Seat
+	}
+	return 0
 }
 
 type Shuffle struct {
@@ -3745,6 +3783,52 @@ func (*Concede) Descriptor() ([]byte, []int) {
 	return file_mtg_game_v1_game_proto_rawDescGZIP(), []int{46}
 }
 
+// By an automatic player only: what it is about to do and why, in codes separated by spaces, such as
+// "ease fast-loss". The clients have the words.
+type Announce struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Text          string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Announce) Reset() {
+	*x = Announce{}
+	mi := &file_mtg_game_v1_game_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Announce) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Announce) ProtoMessage() {}
+
+func (x *Announce) ProtoReflect() protoreflect.Message {
+	mi := &file_mtg_game_v1_game_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Announce.ProtoReflect.Descriptor instead.
+func (*Announce) Descriptor() ([]byte, []int) {
+	return file_mtg_game_v1_game_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *Announce) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
 type Happened struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Kind    Happened_Kind          `protobuf:"varint,1,opt,name=kind,proto3,enum=mtg.game.v1.Happened_Kind" json:"kind,omitempty"`
@@ -3752,7 +3836,7 @@ type Happened struct {
 	Amount  int32                  `protobuf:"zigzag32,3,opt,name=amount,proto3" json:"amount,omitempty"`
 	// Results of a roll.
 	Rolls []uint32 `protobuf:"varint,4,rep,packed,name=rolls,proto3" json:"rolls,omitempty"`
-	// Chat, or kind of counter.
+	// Chat, kind of counter, or codes of an announcement.
 	Text string `protobuf:"bytes,5,opt,name=text,proto3" json:"text,omitempty"`
 	// Objects concerned that did not move, among those the reader sees.
 	Ids           []uint32 `protobuf:"varint,6,rep,packed,name=ids,proto3" json:"ids,omitempty"`
@@ -3763,7 +3847,7 @@ type Happened struct {
 
 func (x *Happened) Reset() {
 	*x = Happened{}
-	mi := &file_mtg_game_v1_game_proto_msgTypes[47]
+	mi := &file_mtg_game_v1_game_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3775,7 +3859,7 @@ func (x *Happened) String() string {
 func (*Happened) ProtoMessage() {}
 
 func (x *Happened) ProtoReflect() protoreflect.Message {
-	mi := &file_mtg_game_v1_game_proto_msgTypes[47]
+	mi := &file_mtg_game_v1_game_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3788,7 +3872,7 @@ func (x *Happened) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Happened.ProtoReflect.Descriptor instead.
 func (*Happened) Descriptor() ([]byte, []int) {
-	return file_mtg_game_v1_game_proto_rawDescGZIP(), []int{47}
+	return file_mtg_game_v1_game_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *Happened) GetKind() Happened_Kind {
@@ -3854,7 +3938,7 @@ type Motion struct {
 
 func (x *Motion) Reset() {
 	*x = Motion{}
-	mi := &file_mtg_game_v1_game_proto_msgTypes[48]
+	mi := &file_mtg_game_v1_game_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3866,7 +3950,7 @@ func (x *Motion) String() string {
 func (*Motion) ProtoMessage() {}
 
 func (x *Motion) ProtoReflect() protoreflect.Message {
-	mi := &file_mtg_game_v1_game_proto_msgTypes[48]
+	mi := &file_mtg_game_v1_game_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3879,7 +3963,7 @@ func (x *Motion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Motion.ProtoReflect.Descriptor instead.
 func (*Motion) Descriptor() ([]byte, []int) {
-	return file_mtg_game_v1_game_proto_rawDescGZIP(), []int{48}
+	return file_mtg_game_v1_game_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *Motion) GetOwner() uint32 {
@@ -3971,7 +4055,7 @@ const file_mtg_game_v1_game_proto_rawDesc = "" +
 	"\x05zones\x18\x04 \x03(\v2\x15.mtg.game.v1.ZoneViewR\x05zones\x12-\n" +
 	"\aobjects\x18\x05 \x03(\v2\x13.mtg.game.v1.ObjectR\aobjects\x12%\n" +
 	"\x04turn\x18\x06 \x01(\v2\x11.mtg.game.v1.TurnR\x04turn\x12.\n" +
-	"\aoutcome\x18\a \x01(\v2\x14.mtg.game.v1.OutcomeR\aoutcome\"\x8e\x02\n" +
+	"\aoutcome\x18\a \x01(\v2\x14.mtg.game.v1.OutcomeR\aoutcome\"\xac\x02\n" +
 	"\x06Player\x12\x12\n" +
 	"\x04seat\x18\x01 \x01(\rR\x04seat\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
@@ -3979,7 +4063,8 @@ const file_mtg_game_v1_game_proto_rawDesc = "" +
 	"\bcounters\x18\x04 \x03(\v2!.mtg.game.v1.Player.CountersEntryR\bcounters\x12\x1c\n" +
 	"\tmulligans\x18\x05 \x01(\rR\tmulligans\x12\x12\n" +
 	"\x04kept\x18\x06 \x01(\bR\x04kept\x12\x1a\n" +
-	"\bconceded\x18\a \x01(\bR\bconceded\x1a;\n" +
+	"\bconceded\x18\a \x01(\bR\bconceded\x12\x1c\n" +
+	"\tautomatic\x18\b \x01(\bR\tautomatic\x1a;\n" +
 	"\rCountersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01\"m\n" +
@@ -4029,7 +4114,7 @@ const file_mtg_game_v1_game_proto_rawDesc = "" +
 	"\x05phase\x18\x03 \x01(\x0e2\x12.mtg.game.v1.PhaseR\x05phase\"=\n" +
 	"\aOutcome\x12\x1a\n" +
 	"\bfinished\x18\x01 \x01(\bR\bfinished\x12\x16\n" +
-	"\x06winner\x18\x02 \x01(\rR\x06winner\"\xa2\f\n" +
+	"\x06winner\x18\x02 \x01(\rR\x06winner\"\xd7\f\n" +
 	"\aCommand\x12\"\n" +
 	"\rclient_cmd_id\x18\x01 \x01(\tR\vclientCmdId\x12'\n" +
 	"\x04draw\x18\x02 \x01(\v2\x11.mtg.game.v1.DrawH\x00R\x04draw\x12'\n" +
@@ -4063,7 +4148,8 @@ const file_mtg_game_v1_game_proto_rawDesc = "" +
 	"\x10declare_blockers\x18\x1c \x01(\v2\x1c.mtg.game.v1.DeclareBlockersH\x00R\x0fdeclareBlockers\x12:\n" +
 	"\vmark_damage\x18\x1d \x01(\v2\x17.mtg.game.v1.MarkDamageH\x00R\n" +
 	"markDamage\x120\n" +
-	"\aconcede\x18\x1e \x01(\v2\x14.mtg.game.v1.ConcedeH\x00R\aconcedeB\b\n" +
+	"\aconcede\x18\x1e \x01(\v2\x14.mtg.game.v1.ConcedeH\x00R\aconcede\x123\n" +
+	"\bannounce\x18\x1f \x01(\v2\x15.mtg.game.v1.AnnounceH\x00R\bannounceB\b\n" +
 	"\x06action\"\x1c\n" +
 	"\x04Draw\x12\x14\n" +
 	"\x05count\x18\x01 \x01(\rR\x05count\"\xa4\x01\n" +
@@ -4074,11 +4160,12 @@ const file_mtg_game_v1_game_proto_rawDesc = "" +
 	"\tface_down\x18\x04 \x01(\bR\bfaceDown\x12\x16\n" +
 	"\x06tapped\x18\x05 \x01(\bR\x06tapped\x12\f\n" +
 	"\x01x\x18\x06 \x01(\rR\x01x\x12\f\n" +
-	"\x01y\x18\a \x01(\rR\x01y\"_\n" +
+	"\x01y\x18\a \x01(\rR\x01y\"s\n" +
 	"\aMoveTop\x12\x14\n" +
 	"\x05count\x18\x01 \x01(\rR\x05count\x12!\n" +
 	"\x02to\x18\x02 \x01(\x0e2\x11.mtg.game.v1.ZoneR\x02to\x12\x1b\n" +
-	"\tface_down\x18\x03 \x01(\bR\bfaceDown\"\t\n" +
+	"\tface_down\x18\x03 \x01(\bR\bfaceDown\x12\x12\n" +
+	"\x04seat\x18\x04 \x01(\rR\x04seat\"\t\n" +
 	"\aShuffle\"/\n" +
 	"\x03Tap\x12\x10\n" +
 	"\x03ids\x18\x01 \x03(\rR\x03ids\x12\x16\n" +
@@ -4149,7 +4236,9 @@ const file_mtg_game_v1_game_proto_rawDesc = "" +
 	"MarkDamage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\x12\x14\n" +
 	"\x05delta\x18\x02 \x01(\x11R\x05delta\"\t\n" +
-	"\aConcede\"\xbe\x05\n" +
+	"\aConcede\"\x1e\n" +
+	"\bAnnounce\x12\x12\n" +
+	"\x04text\x18\x01 \x01(\tR\x04text\"\xd1\x05\n" +
 	"\bHappened\x12.\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1a.mtg.game.v1.Happened.KindR\x04kind\x12-\n" +
 	"\amotions\x18\x02 \x03(\v2\x13.mtg.game.v1.MotionR\amotions\x12\x16\n" +
@@ -4157,7 +4246,7 @@ const file_mtg_game_v1_game_proto_rawDesc = "" +
 	"\x05rolls\x18\x04 \x03(\rR\x05rolls\x12\x12\n" +
 	"\x04text\x18\x05 \x01(\tR\x04text\x12\x10\n" +
 	"\x03ids\x18\x06 \x03(\rR\x03ids\x12\x12\n" +
-	"\x04seat\x18\a \x01(\rR\x04seat\"\xea\x03\n" +
+	"\x04seat\x18\a \x01(\rR\x04seat\"\xfd\x03\n" +
 	"\x04Kind\x12\x14\n" +
 	"\x10KIND_UNSPECIFIED\x10\x00\x12\r\n" +
 	"\tKIND_DRAW\x10\x01\x12\r\n" +
@@ -4191,7 +4280,8 @@ const file_mtg_game_v1_game_proto_rawDesc = "" +
 	"\x0eKIND_ATTACKERS\x10\x18\x12\x11\n" +
 	"\rKIND_BLOCKERS\x10\x19\x12\x0f\n" +
 	"\vKIND_DAMAGE\x10\x1a\x12\x10\n" +
-	"\fKIND_CONCEDE\x10\x1b\"\x96\x01\n" +
+	"\fKIND_CONCEDE\x10\x1b\x12\x11\n" +
+	"\rKIND_ANNOUNCE\x10\x1c\"\x96\x01\n" +
 	"\x06Motion\x12\x14\n" +
 	"\x05owner\x18\x01 \x01(\rR\x05owner\x12%\n" +
 	"\x04from\x18\x02 \x01(\x0e2\x11.mtg.game.v1.ZoneR\x04from\x12!\n" +
@@ -4250,7 +4340,7 @@ func file_mtg_game_v1_game_proto_rawDescGZIP() []byte {
 }
 
 var file_mtg_game_v1_game_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_mtg_game_v1_game_proto_msgTypes = make([]protoimpl.MessageInfo, 51)
+var file_mtg_game_v1_game_proto_msgTypes = make([]protoimpl.MessageInfo, 52)
 var file_mtg_game_v1_game_proto_goTypes = []any{
 	(ErrorCode)(0),           // 0: mtg.game.v1.ErrorCode
 	(Mulligan)(0),            // 1: mtg.game.v1.Mulligan
@@ -4304,10 +4394,11 @@ var file_mtg_game_v1_game_proto_goTypes = []any{
 	(*Blocker)(nil),          // 49: mtg.game.v1.Blocker
 	(*MarkDamage)(nil),       // 50: mtg.game.v1.MarkDamage
 	(*Concede)(nil),          // 51: mtg.game.v1.Concede
-	(*Happened)(nil),         // 52: mtg.game.v1.Happened
-	(*Motion)(nil),           // 53: mtg.game.v1.Motion
-	nil,                      // 54: mtg.game.v1.Player.CountersEntry
-	nil,                      // 55: mtg.game.v1.Object.CountersEntry
+	(*Announce)(nil),         // 52: mtg.game.v1.Announce
+	(*Happened)(nil),         // 53: mtg.game.v1.Happened
+	(*Motion)(nil),           // 54: mtg.game.v1.Motion
+	nil,                      // 55: mtg.game.v1.Player.CountersEntry
+	nil,                      // 56: mtg.game.v1.Object.CountersEntry
 }
 var file_mtg_game_v1_game_proto_depIdxs = []int32{
 	7,  // 0: mtg.game.v1.ClientMessage.hello:type_name -> mtg.game.v1.Hello
@@ -4318,7 +4409,7 @@ var file_mtg_game_v1_game_proto_depIdxs = []int32{
 	11, // 5: mtg.game.v1.ServerMessage.error:type_name -> mtg.game.v1.Error
 	12, // 6: mtg.game.v1.ServerMessage.presence:type_name -> mtg.game.v1.Presence
 	13, // 7: mtg.game.v1.Snapshot.view:type_name -> mtg.game.v1.View
-	52, // 8: mtg.game.v1.Event.happened:type_name -> mtg.game.v1.Happened
+	53, // 8: mtg.game.v1.Event.happened:type_name -> mtg.game.v1.Happened
 	16, // 9: mtg.game.v1.Event.objects:type_name -> mtg.game.v1.Object
 	15, // 10: mtg.game.v1.Event.zones:type_name -> mtg.game.v1.ZoneView
 	14, // 11: mtg.game.v1.Event.players:type_name -> mtg.game.v1.Player
@@ -4331,11 +4422,11 @@ var file_mtg_game_v1_game_proto_depIdxs = []int32{
 	16, // 18: mtg.game.v1.View.objects:type_name -> mtg.game.v1.Object
 	18, // 19: mtg.game.v1.View.turn:type_name -> mtg.game.v1.Turn
 	19, // 20: mtg.game.v1.View.outcome:type_name -> mtg.game.v1.Outcome
-	54, // 21: mtg.game.v1.Player.counters:type_name -> mtg.game.v1.Player.CountersEntry
+	55, // 21: mtg.game.v1.Player.counters:type_name -> mtg.game.v1.Player.CountersEntry
 	2,  // 22: mtg.game.v1.ZoneView.zone:type_name -> mtg.game.v1.Zone
 	2,  // 23: mtg.game.v1.Object.zone:type_name -> mtg.game.v1.Zone
 	17, // 24: mtg.game.v1.Object.card:type_name -> mtg.game.v1.Card
-	55, // 25: mtg.game.v1.Object.counters:type_name -> mtg.game.v1.Object.CountersEntry
+	56, // 25: mtg.game.v1.Object.counters:type_name -> mtg.game.v1.Object.CountersEntry
 	3,  // 26: mtg.game.v1.Turn.phase:type_name -> mtg.game.v1.Phase
 	21, // 27: mtg.game.v1.Command.draw:type_name -> mtg.game.v1.Draw
 	22, // 28: mtg.game.v1.Command.move:type_name -> mtg.game.v1.Move
@@ -4366,20 +4457,21 @@ var file_mtg_game_v1_game_proto_depIdxs = []int32{
 	48, // 53: mtg.game.v1.Command.declare_blockers:type_name -> mtg.game.v1.DeclareBlockers
 	50, // 54: mtg.game.v1.Command.mark_damage:type_name -> mtg.game.v1.MarkDamage
 	51, // 55: mtg.game.v1.Command.concede:type_name -> mtg.game.v1.Concede
-	2,  // 56: mtg.game.v1.Move.to:type_name -> mtg.game.v1.Zone
-	2,  // 57: mtg.game.v1.MoveTop.to:type_name -> mtg.game.v1.Zone
-	3,  // 58: mtg.game.v1.SetPhase.phase:type_name -> mtg.game.v1.Phase
-	47, // 59: mtg.game.v1.DeclareAttackers.attackers:type_name -> mtg.game.v1.Attacker
-	49, // 60: mtg.game.v1.DeclareBlockers.blockers:type_name -> mtg.game.v1.Blocker
-	4,  // 61: mtg.game.v1.Happened.kind:type_name -> mtg.game.v1.Happened.Kind
-	53, // 62: mtg.game.v1.Happened.motions:type_name -> mtg.game.v1.Motion
-	2,  // 63: mtg.game.v1.Motion.from:type_name -> mtg.game.v1.Zone
-	2,  // 64: mtg.game.v1.Motion.to:type_name -> mtg.game.v1.Zone
-	65, // [65:65] is the sub-list for method output_type
-	65, // [65:65] is the sub-list for method input_type
-	65, // [65:65] is the sub-list for extension type_name
-	65, // [65:65] is the sub-list for extension extendee
-	0,  // [0:65] is the sub-list for field type_name
+	52, // 56: mtg.game.v1.Command.announce:type_name -> mtg.game.v1.Announce
+	2,  // 57: mtg.game.v1.Move.to:type_name -> mtg.game.v1.Zone
+	2,  // 58: mtg.game.v1.MoveTop.to:type_name -> mtg.game.v1.Zone
+	3,  // 59: mtg.game.v1.SetPhase.phase:type_name -> mtg.game.v1.Phase
+	47, // 60: mtg.game.v1.DeclareAttackers.attackers:type_name -> mtg.game.v1.Attacker
+	49, // 61: mtg.game.v1.DeclareBlockers.blockers:type_name -> mtg.game.v1.Blocker
+	4,  // 62: mtg.game.v1.Happened.kind:type_name -> mtg.game.v1.Happened.Kind
+	54, // 63: mtg.game.v1.Happened.motions:type_name -> mtg.game.v1.Motion
+	2,  // 64: mtg.game.v1.Motion.from:type_name -> mtg.game.v1.Zone
+	2,  // 65: mtg.game.v1.Motion.to:type_name -> mtg.game.v1.Zone
+	66, // [66:66] is the sub-list for method output_type
+	66, // [66:66] is the sub-list for method input_type
+	66, // [66:66] is the sub-list for extension type_name
+	66, // [66:66] is the sub-list for extension extendee
+	0,  // [0:66] is the sub-list for field type_name
 }
 
 func init() { file_mtg_game_v1_game_proto_init() }
@@ -4428,6 +4520,7 @@ func file_mtg_game_v1_game_proto_init() {
 		(*Command_DeclareBlockers)(nil),
 		(*Command_MarkDamage)(nil),
 		(*Command_Concede)(nil),
+		(*Command_Announce)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -4435,7 +4528,7 @@ func file_mtg_game_v1_game_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_mtg_game_v1_game_proto_rawDesc), len(file_mtg_game_v1_game_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   51,
+			NumMessages:   52,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

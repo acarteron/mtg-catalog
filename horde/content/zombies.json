@@ -1,0 +1,9 @@
+{
+  "types": [
+    { "id": "zombie", "name": "Zombie", "typeLine": "Token Creature Zombie", "power": 2, "toughness": 2, "weight": 4, "unlock": 0 },
+    { "id": "skeleton", "basedOn": "zombie", "name": "Skeleton", "typeLine": "Token Creature Skeleton", "power": 1, "toughness": 1, "weight": 2 },
+    { "id": "ghoul", "basedOn": "zombie", "name": "Ghoul", "power": 3, "toughness": 2, "weight": 2, "unlock": 3 },
+    { "id": "giant", "basedOn": "zombie", "name": "Zombie Giant", "typeLine": "Token Creature Zombie Giant", "power": 5, "toughness": 5, "weight": 1, "unlock": 5 },
+    { "id": "abomination", "basedOn": "giant", "name": "Abomination", "typeLine": "Token Creature Zombie Horror", "power": 7, "toughness": 6, "unlock": 8 }
+  ]
+}

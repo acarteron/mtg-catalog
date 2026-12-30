@@ -155,6 +155,7 @@ Une carte cachee garde un identifiant opaque, renouvele a chaque melange, pour q
 
 ## 9. Bot et Thalweg
 
+- Le mode Horde (phase 7b, `horde/`) a deja un siege automatique et une boucle question/reponse avec la vue du siege (`Think`, `Thought`): le bot peut les reprendre.
 - Le bot se connecte comme un joueur et ne recoit que sa vue.
 - Le moteur lui fournit les coups legaux. Thalweg donne la posture (`race`, `stabilize`, `hold-back`) et son explication; un selecteur note les coups selon cette posture.
 - Pour simuler des coups d'avance, le bot tire au hasard les cartes qu'il ne voit pas. Il ne clone jamais l'etat reel, ce serait tricher.

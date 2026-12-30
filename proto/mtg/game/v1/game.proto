@@ -125,6 +125,9 @@ message Player {
   uint32 mulligans = 5;
   bool kept = 6;
   bool conceded = 7;
+  // Played by the server: the Horde. Its library is its life. The other players are together against
+  // it, and act on its cards as on their own, since nobody is there to do it.
+  bool automatic = 8;
 }
 
 enum Zone {
@@ -246,6 +249,7 @@ message Command {
     DeclareBlockers declare_blockers = 28;
     MarkDamage mark_damage = 29;
     Concede concede = 30;
+    Announce announce = 31;
   }
 }
 
@@ -270,6 +274,8 @@ message MoveTop {
   uint32 count = 1;
   Zone to = 2;
   bool face_down = 3;
+  // Whose library. 0: one's own. Otherwise that of an automatic player, such as to deal it damage.
+  uint32 seat = 4;
 }
 
 message Shuffle {}
@@ -374,6 +380,10 @@ message MarkDamage {
 
 message Concede {}
 
+// By an automatic player only: what it is about to do and why, in codes separated by spaces, such as
+// "ease fast-loss". The clients have the words.
+message Announce { string text = 1; }
+
 // ---- what happened ----
 
 message Happened {
@@ -382,7 +392,7 @@ message Happened {
   sint32 amount = 3;
   // Results of a roll.
   repeated uint32 rolls = 4;
-  // Chat, or kind of counter.
+  // Chat, kind of counter, or codes of an announcement.
   string text = 5;
   // Objects concerned that did not move, among those the reader sees.
   repeated uint32 ids = 6;
@@ -417,6 +427,7 @@ message Happened {
     KIND_BLOCKERS = 25;
     KIND_DAMAGE = 26;
     KIND_CONCEDE = 27;
+    KIND_ANNOUNCE = 28;
   }
 }
 
