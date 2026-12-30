@@ -114,6 +114,8 @@ const fr = {
   yesRemove: 'Oui, supprimer',
   keep: 'Non, garder',
 
+  powerToughness: (power: string, toughness: string) => `Force / endurance : ${power}/${toughness}`,
+  loyalty: (n: string) => `Loyauté : ${n}`,
   printing: (set: string, code: string, number: string) => `${set} (${code.toUpperCase()}) n° ${number}`,
   noPrice: 'Prix indisponible',
   estimated: 'estimé',
@@ -322,6 +324,8 @@ const en: typeof fr = {
   yesRemove: 'Yes, remove',
   keep: 'No, keep',
 
+  powerToughness: (power, toughness) => `Power / toughness: ${power}/${toughness}`,
+  loyalty: (n) => `Loyalty: ${n}`,
   printing: (set, code, number) => `${set} (${code.toUpperCase()}) #${number}`,
   noPrice: 'No price',
   estimated: 'estimated',

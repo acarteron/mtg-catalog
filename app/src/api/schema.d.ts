@@ -618,6 +618,11 @@ export interface components {
             printed_type_line?: string;
             /** @description Text as written on this printing, when not English. */
             printed_text?: string;
+            /** @description Creatures and vehicles only. Not always a number, such as 1+*. */
+            power?: string;
+            toughness?: string;
+            /** @description Planeswalkers only. */
+            loyalty?: string;
             images: components["schemas"]["Images"] | null;
         };
         Card: {
@@ -640,6 +645,11 @@ export interface components {
             printed_type_line?: string;
             /** @description Text as written on this printing, when not English. */
             printed_text?: string;
+            /** @description Creatures and vehicles only. Not always a number, such as 1+*. */
+            power?: string;
+            toughness?: string;
+            /** @description Planeswalkers only. */
+            loyalty?: string;
             /** @description Null when each face has its own images. */
             images: components["schemas"]["Images"] | null;
             faces: components["schemas"]["Face"][];

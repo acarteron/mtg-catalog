@@ -1001,6 +1001,9 @@ components:
         oracle_text: { type: string }
         printed_type_line: { type: string, description: "Type as written on this printing, when not English." }
         printed_text: { type: string, description: "Text as written on this printing, when not English." }
+        power: { type: string, description: "Creatures and vehicles only. Not always a number, such as 1+*." }
+        toughness: { type: string }
+        loyalty: { type: string, description: "Planeswalkers only." }
         images:
           nullable: true
           allOf: [{ $ref: "#/components/schemas/Images" }]
@@ -1023,6 +1026,9 @@ components:
         oracle_text: { type: string }
         printed_type_line: { type: string, description: "Type as written on this printing, when not English." }
         printed_text: { type: string, description: "Text as written on this printing, when not English." }
+        power: { type: string, description: "Creatures and vehicles only. Not always a number, such as 1+*." }
+        toughness: { type: string }
+        loyalty: { type: string, description: "Planeswalkers only." }
         images:
           nullable: true
           description: Null when each face has its own images.

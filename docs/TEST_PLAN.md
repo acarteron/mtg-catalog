@@ -334,6 +334,7 @@ Resultat: vues coherentes des deux cotes (information cachee masquee), reprise c
 #### U5 - Deck builder
 - Recherche carte, ajout au deck, changement quantites/board.
 - Affichage stats (mana/types/couleurs/valeur estimee).
+- Carte selectionnee: image, type, cout, texte, force et endurance ou loyaute, edition, dans la langue de la carte.
 
 #### U6 - Table de jeu
 - Deux clients voient les memes actions en temps reel, sauf l'information cachee.

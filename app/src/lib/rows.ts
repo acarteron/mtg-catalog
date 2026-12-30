@@ -35,12 +35,18 @@ function withLines(printed: string, english: string): string {
   return cut.split('\n').length === lines ? cut : printed;
 }
 
-/** Type, cost and text of each face, in the language of the card when Scryfall has it. */
-export const cardText = (c: Card): { type: string; mana: string; text: string }[] =>
+export type FaceText = { name?: string; type: string; mana: string; text: string; power?: string; toughness?: string; loyalty?: string };
+
+/** What is written on each face, in the language of the card when Scryfall has it. The name: only to tell several faces apart. */
+export const cardText = (c: Card): FaceText[] =>
   (c.faces.length ? c.faces : [c]).map((f) => ({
+    name: c.faces.length > 1 ? f.printed_name || f.name : undefined,
     type: f.printed_type_line || f.type_line,
     mana: f.mana_cost,
     text: f.printed_text ? withLines(f.printed_text, f.oracle_text) : f.oracle_text,
+    power: f.power,
+    toughness: f.toughness,
+    loyalty: f.loyalty,
   }));
 
 export const cardImages = (c: Card) => c.images ?? c.faces[0]?.images ?? null;

@@ -95,6 +95,23 @@ test('copies are added and taken away, and saved', async () => {
   await screen.findByText('Modern, 2 cartes');
 });
 
+test('a selected card shows what it is and what it does', async () => {
+  const courser = card({ name: 'Centaur Courser', printed_name: 'Coursier centaure', type_line: 'Creature', printed_type_line: 'Créature : centaure', oracle_text: 'Trample', printed_text: 'Piétinement', power: '3', toughness: '3' });
+  deckServer(deck({ cards: [{ scryfall_id: 'card-fr', quantity: 4, board: 'main', card: courser }] }));
+  await open('/deck/d1');
+  await screen.findByText('Créatures (4)');
+  expect(screen.queryByText('Piétinement')).toBeNull();
+  await press(/^Coursier centaure/);
+  expect(await screen.findByText('Piétinement')).toBeTruthy();
+  expect(screen.getByText(/^Créature : centaure/)).toBeTruthy();
+  expect(screen.getByText('Force / endurance : 3/3')).toBeTruthy();
+  expect(screen.getByText('Centaur Courser')).toBeTruthy();
+  expect(screen.getByText('Double Masters 2022 (2X2) n° 117')).toBeTruthy();
+  expect(screen.getByLabelText('Coursier centaure')).toBeTruthy(); // the large picture
+  await press(/^Coursier centaure/);
+  expect(screen.queryByText('Piétinement')).toBeNull();
+});
+
 test('a card moves to the sideboard', async () => {
   const server = deckServer();
   await open('/deck/d1');
