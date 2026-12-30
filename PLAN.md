@@ -171,9 +171,9 @@ Index:
 | 0 a 3 - Cadrage, infra, base, API | Fait | |
 | 4 - Application collection | Presque fini | Essai sur un vrai telephone et sur l'iPad (Safari), lecteurs d'ecran compris |
 | 5 - Scan | Ecrit, a essayer | Mesure sur une trentaine de vraies cartes avec un vrai telephone; iPad (module Swift) |
-| 6 - Decks | Ecrit, a essayer | Essai sur un vrai telephone et sur l'iPad |
+| 6 - Decks | Ecrit, a essayer | Essai sur un vrai telephone et sur l'iPad; composant carte commun et deck depuis la collection (voir la phase) |
 | **7 - Jeu (moteur Rust, Unity)** | **Serveur fait, client ecrit, a essayer** | Installer Unity et essayer le client (PC, puis tablette Android); corriger ce que cet essai montre; scan dans le jeu; iPad |
-| 7b - Mode Horde (optionnel) | Serveur fait et deploye, client ecrit, en essai dans Unity | Essayer la table et regler la difficulte; decider de la licence d'Estran avant toute distribution |
+| 7b - Mode Horde (optionnel) | Serveur fait et deploye, client ecrit, essaye dans Unity: difficilement jouable | Rendre la table praticable (tout est manuel, trop de boutons), puis regler la difficulte; decider de la licence d'Estran avant toute distribution |
 | 8 - Durcissement | Commence | Sauvegarde quotidienne et restauration en place; le reste a faire |
 | 9 - Moteur de regles (optionnel) | M0 fait en avance | M1 et la suite, apres la phase 7 |
 
@@ -343,6 +343,10 @@ Details:
 - Verifier RED puis GREEN par increment.
 
 **Sortie**: decks editables/synchronises sur tous les appareils, regles et CRUD couverts par tests.
+
+**A faire ensuite** (demande du 2026-12-31):
+- [ ] Un seul composant "carte" dans l'app, pour la liste des cartes possedees et pour les cartes d'un deck: vignette, nom, cout, et la fiche depliable (type, texte, force et endurance ou loyaute). Aujourd'hui chaque ecran a sa propre ligne (`Line` dans `index.tsx`, `CardLine` dans `deck/[id].tsx`); seul le texte des faces est partage (`app/src/ui/faces.tsx`). Ce qui differe (etat, prix, quantite, boutons - et +) est passe par l'ecran.
+- [ ] Depuis la liste des cartes possedees: choisir des cartes, puis creer un deck avec elles ou les ajouter a un deck existant.
 
 ### Phase 7 - Mode jeu temps reel (sandbox manuel)
 **But**: jouer en ligne de facon fiable, sans moteur de regles complet.
