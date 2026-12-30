@@ -12,6 +12,8 @@ import (
 type Auth interface {
 	Register(ctx context.Context, email, password, invite string) (auth.Session, error)
 	Login(ctx context.Context, email, password string) (auth.Session, error)
+	ChangePassword(ctx context.Context, email, current, next string) error
+	Reset(ctx context.Context, email, code, password string) (auth.Session, error)
 	UserID(token string) (string, error)
 }
 
@@ -64,6 +66,48 @@ func login(a Auth) http.HandlerFunc {
 		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 		defer cancel()
 		s, err := a.Login(ctx, in.Email, in.Password)
+		if err != nil {
+			fail(w, r, err)
+			return
+		}
+		writeSession(w, http.StatusOK, s)
+	}
+}
+
+// changePassword asks for the current password, which proves more than a token.
+func changePassword(a Auth) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Email   string `json:"email"`
+			Current string `json:"current_password"`
+			New     string `json:"new_password"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+		defer cancel()
+		if err := a.ChangePassword(ctx, in.Email, in.Current, in.New); err != nil {
+			fail(w, r, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func resetPassword(a Auth) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Email string `json:"email"`
+			Code  string `json:"code"`
+			New   string `json:"new_password"`
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+		defer cancel()
+		s, err := a.Reset(ctx, in.Email, in.Code, in.New)
 		if err != nil {
 			fail(w, r, err)
 			return

@@ -75,6 +75,56 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { $ref: "#/components/responses/Error" }
+  /api/auth/password:
+    post:
+      operationId: changePassword
+      summary: Change a password that is known
+      description: Devices already logged in stay so until their token expires.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, current_password, new_password]
+              properties:
+                email: { type: string }
+                current_password: { type: string }
+                new_password: { type: string, minLength: 10, maxLength: 200 }
+      responses:
+        "204": { description: Changed }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Error" }
+  /api/auth/reset:
+    post:
+      operationId: resetPassword
+      summary: Replace a forgotten password, with a code from the administrator
+      description: "The code comes from the command `api user reset EMAIL`. It works once, for 24 hours."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, code, new_password]
+              properties:
+                email: { type: string }
+                code: { type: string, maxLength: 100, example: K7PQ-2MXA-9RTC }
+                new_password: { type: string, minLength: 10, maxLength: 200 }
+      responses:
+        "200":
+          description: Changed and logged in
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Error" }
   /api/cards/resolve:
     post:
       operationId: resolveCard
@@ -749,7 +799,7 @@ components:
           properties:
             code:
               type: string
-              enum: [invalid_request, card_not_found, internal, unauthorized, invalid_credentials, registration_closed, invalid_invite, email_taken, rate_limited, item_not_found, variant_exists, deck_not_found, deck_changed, game_not_found, game_full, cards_not_allowed, engine_unavailable]
+              enum: [invalid_request, card_not_found, internal, unauthorized, invalid_credentials, registration_closed, invalid_invite, invalid_reset_code, email_taken, rate_limited, item_not_found, variant_exists, deck_not_found, deck_changed, game_not_found, game_full, cards_not_allowed, engine_unavailable]
             message: { type: string }
             existing_id: { type: string, description: With variant_exists only. }
             cards: { type: array, items: { type: string }, description: "Names of the cards refused, with cards_not_allowed only." }

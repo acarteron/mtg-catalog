@@ -69,6 +69,59 @@ describe('login', () => {
   });
 });
 
+describe('password', () => {
+  test('forgotten: a code gives another one, and logs in', async () => {
+    const server = fakeServer([item({})]);
+    server.routes['POST /api/auth/reset'] = (c) =>
+      c.body.code === 'ABCD-EFGH-JKMN'
+        ? { status: 200, body: { token: 'token-2', expires_at: '2027-01-22T00:00:00Z', user: { id: 'u', email: c.body.email } } }
+        : failure(403, 'invalid_reset_code');
+    await open();
+    await screen.findByLabelText('E-mail');
+    await press('Mot de passe oublié ?');
+    await type2('Code reçu', 'WRONG');
+    await type('E-mail', 'a@example.com');
+    await type('Nouveau mot de passe', 'short');
+    await press('Enregistrer');
+    expect(await screen.findByText(/doit avoir 10 à 200/)).toBeTruthy();
+    await type('Nouveau mot de passe', 'a new password');
+    await type('Encore une fois', 'a new passwor');
+    await press('Enregistrer');
+    expect(await screen.findByText(/sont différents/)).toBeTruthy();
+    expect(server.sent('POST /api/auth/reset')).toHaveLength(0);
+    await type('Encore une fois', 'a new password');
+    await press('Enregistrer');
+    expect(await screen.findByText(/Ce code ne marche pas/)).toBeTruthy();
+    await type('Code reçu', 'ABCD-EFGH-JKMN');
+    await press('Enregistrer');
+    expect(await screen.findByText('Foudre')).toBeTruthy();
+    expect(server.sent('POST /api/auth/reset')[1].body).toEqual({ email: 'a@example.com', code: 'ABCD-EFGH-JKMN', new_password: 'a new password' });
+    expect(await SecureStore.getItemAsync('session')).toContain('token-2');
+  });
+
+  test('changed from the settings, with the current one', async () => {
+    const server = fakeServer([item({})]);
+    server.routes['POST /api/auth/password'] = (c) =>
+      c.body.current_password === 'right password' ? { status: 204 } : failure(401, 'invalid_credentials');
+    await signedIn();
+    await open();
+    await screen.findByText('Foudre');
+    await press('Paramètres');
+    await fireEvent.press(await screen.findByRole('button', { name: 'Changer de mot de passe' }));
+    await type2('Mot de passe actuel', 'wrong password');
+    await type('Nouveau mot de passe', 'a new password');
+    await type('Encore une fois', 'a new password');
+    await press('Enregistrer');
+    expect(await screen.findByText('Le mot de passe actuel est incorrect.')).toBeTruthy();
+    await type('Mot de passe actuel', 'right password');
+    await press('Enregistrer');
+    expect(await screen.findByText(/Mot de passe changé/)).toBeTruthy();
+    expect(server.sent('POST /api/auth/password')[1].body.email).toBe('a@example.com');
+    // Still logged in.
+    expect(await SecureStore.getItemAsync('session')).toContain('token-1');
+  });
+});
+
 describe('server address', () => {
   test('asked first, checked, then kept', async () => {
     await SecureStore.deleteItemAsync('server');

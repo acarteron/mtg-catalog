@@ -137,6 +137,7 @@ Import bulk (fixture reduite):
 - Email normalise (trim/lowercase) pour eviter les doublons logiques.
 - Connexion: meme erreur pour un compte inconnu et un mauvais mot de passe.
 - Inscription: refusee si le code d'invitation est faux ou non configure.
+- Mot de passe change avec l'actuel, ou avec un code: refuse si faux, expire, deja utilise ou remplace; meme reponse pour un compte inconnu; un mot de passe refuse n'use pas le code.
 - Commandes `user add` et `user password`: marchent inscriptions fermees, memes regles d'e-mail et de mot de passe, ancien mot de passe refuse apres changement.
 
 ### 5.5 Serveur: collection

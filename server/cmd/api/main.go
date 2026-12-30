@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"slices"
 	"sync"
 	"syscall"
 	"time"
@@ -46,10 +47,10 @@ func command(args []string) (func(context.Context) error, error) {
 		return run, nil
 	case len(args) == 1 && args[0] == "sync":
 		return syncNow, nil
-	case len(args) == 3 && args[0] == "user" && (args[1] == "add" || args[1] == "password"):
+	case len(args) == 3 && args[0] == "user" && slices.Contains([]string{"add", "password", "reset"}, args[1]):
 		return user(args[1], args[2]), nil
 	}
-	return nil, errors.New("usage: api [sync | user add EMAIL | user password EMAIL]")
+	return nil, errors.New("usage: api [sync | user add EMAIL | user password EMAIL | user reset EMAIL]")
 }
 
 func run(ctx context.Context) error {

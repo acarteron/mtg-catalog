@@ -41,6 +41,7 @@ export default function Settings() {
           <View style={{ gap: 8, alignItems: 'flex-start' }}>
             <Label tone="strong">{t.account}</Label>
             <Label>{session.email}</Label>
+            <Button label={t.changePassword} kind="plain" onPress={() => router.push('/password')} />
             <Button label={t.logOut} kind="plain" onPress={() => void signOut()} />
           </View>
         ) : null}

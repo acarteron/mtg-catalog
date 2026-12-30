@@ -32,6 +32,8 @@ func NewHandler(d Deps) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/auth/register", attempts.guard(register(d.Auth)))
 	mux.HandleFunc("POST /api/auth/login", attempts.guard(login(d.Auth)))
+	mux.HandleFunc("POST /api/auth/password", attempts.guard(changePassword(d.Auth)))
+	mux.HandleFunc("POST /api/auth/reset", attempts.guard(resetPassword(d.Auth)))
 	mux.HandleFunc("POST /api/cards/resolve", signedIn(d.Auth, anyUser(resolveCard(d.Catalog))))
 	mux.HandleFunc("POST /api/cards/recognize", signedIn(d.Auth, anyUser(recognizeCard(d.Catalog))))
 	mux.HandleFunc("GET /api/cards/search", signedIn(d.Auth, anyUser(searchCards(d.Catalog))))

@@ -46,9 +46,11 @@ function Screens() {
           <Stack.Screen name="new-deck" options={{ title: t.newDeck }} />
           <Stack.Screen name="deck/[id]" options={{ title: t.deck }} />
           <Stack.Screen name="card/[id]" options={{ title: t.detail }} />
+          <Stack.Screen name="password" options={{ title: t.changePassword }} />
         </Stack.Protected>
         <Stack.Protected guard={!!server && !session}>
           <Stack.Screen name="login" options={{ title: t.login }} />
+          <Stack.Screen name="reset" options={{ title: t.forgotten }} />
         </Stack.Protected>
         <Stack.Protected guard={!!server}>
           <Stack.Screen name="settings" options={{ title: t.settings }} />

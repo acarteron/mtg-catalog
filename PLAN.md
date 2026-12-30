@@ -242,9 +242,10 @@ Details:
   - `POST /api/auth/register`
   - `POST /api/auth/login` (JWT, 30 jours; pas de revocation individuelle: changer `JWT_SECRET` deconnecte tout le monde)
   - commandes du serveur `api user add EMAIL` et `api user password EMAIL` (sans code d'invitation; pas de role admin)
+  - `POST /api/auth/password` (avec le mot de passe actuel) et `POST /api/auth/reset` (oubli: code a usage unique cree par `api user reset EMAIL`, 24 heures; pas d'envoi d'e-mail)
   - mots de passe de 10 a 200 caracteres, haches avec Argon2id
   - multi-utilisateur; inscription sur invitation (`REGISTRATION_INVITE_CODE`, inscription fermee si absent)
-  - rate limit sur `register`/`login`: 20 tentatives par adresse et par quart d'heure, en memoire; CORS strict (`CORS_ORIGINS`)
+  - rate limit sur toutes les routes `/api/auth`, en un seul compte: 20 tentatives par adresse et par quart d'heure, en memoire; CORS strict (`CORS_ORIGINS`)
   - toutes les autres routes `/api` demandent un token, recherche de cartes comprise
 - Import bulk Scryfall (a faire en premier):
   - `all_cards` (toutes les langues; `default_cards` est surtout en anglais), lu en streaming (fichier JSONL compresse, champ `jsonl_download_uri`), ecrit par lots;

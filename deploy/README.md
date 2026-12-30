@@ -34,9 +34,10 @@ An app served from elsewhere (development server, another machine) can only reac
 ```sh
 docker compose exec api /api user add you@example.com
 docker compose exec api /api user password you@example.com
+docker compose exec api /api user reset you@example.com
 ```
 
-The first creates an account, even while registration is closed; the second changes a forgotten password. Both ask for the password. From a script, give it on the input: `docker compose exec -T api /api user add you@example.com < file`.
+The first creates an account, even while registration is closed; the second changes a forgotten password. Both ask for the password. The third gives a code, valid once and for 24 hours, with which someone else chooses a new password on the login screen. From a script, give it on the input: `docker compose exec -T api /api user add you@example.com < file`.
 
 To let people register by themselves, set `REGISTRATION_INVITE_CODE` in `.env` and run `docker compose up -d`, then give the code to the people you invite. Empty it to close registration again: existing accounts keep working. In French: `../docs/COMPTES.md`.
 

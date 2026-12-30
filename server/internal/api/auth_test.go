@@ -21,7 +21,11 @@ var session = auth.Session{Token: "good", ExpiresAt: time.Unix(1800000000, 0), U
 func (f fakeAuth) Register(context.Context, string, string, string) (auth.Session, error) {
 	return session, f.err
 }
-func (f fakeAuth) Login(context.Context, string, string) (auth.Session, error) { return session, f.err }
+func (f fakeAuth) Login(context.Context, string, string) (auth.Session, error)  { return session, f.err }
+func (f fakeAuth) ChangePassword(context.Context, string, string, string) error { return f.err }
+func (f fakeAuth) Reset(context.Context, string, string, string) (auth.Session, error) {
+	return session, f.err
+}
 func (f fakeAuth) UserID(token string) (string, error) {
 	if token != "good" {
 		return "", auth.ErrToken
@@ -32,17 +36,22 @@ func (f fakeAuth) UserID(token string) (string, error) {
 const (
 	registerBody = `{"email":"a@example.com","password":"correct horse","invite_code":"x"}`
 	loginBody    = `{"email":"a@example.com","password":"correct horse"}`
+	changeBody   = `{"email":"a@example.com","current_password":"correct horse","new_password":"another horse"}`
+	resetBody    = `{"email":"a@example.com","code":"ABCD-EFGH-JKMN","new_password":"another horse"}`
 )
 
 func TestAuth_OK_FollowsTheContractAndHidesTheHash(t *testing.T) {
 	for _, tc := range []struct {
 		path, body string
 		code       int
-	}{{"/api/auth/register", registerBody, 201}, {"/api/auth/login", loginBody, 200}} {
+	}{{"/api/auth/register", registerBody, 201}, {"/api/auth/login", loginBody, 200}, {"/api/auth/reset", resetBody, 200}} {
 		code, body := callWith(t, api.Deps{Auth: fakeAuth{}}, "POST", tc.path, tc.body, true)
 		if code != tc.code || !strings.Contains(body, `"token":"good"`) || strings.Contains(body, "HASH") {
 			t.Errorf("%s: %d %s", tc.path, code, body)
 		}
+	}
+	if code, body := callWith(t, api.Deps{Auth: fakeAuth{}}, "POST", "/api/auth/password", changeBody, true); code != 204 || body != "" {
+		t.Errorf("change: %d %s", code, body)
 	}
 }
 
@@ -58,6 +67,9 @@ func TestAuth_Errors_FollowTheContract(t *testing.T) {
 		{"/api/auth/register", registerBody, auth.ErrEmailTaken, 409, "email_taken"},
 		{"/api/auth/register", registerBody, fmt.Errorf("%w: password", auth.ErrInvalid), 400, "invalid_request"},
 		{"/api/auth/login", loginBody, auth.ErrCredentials, 401, "invalid_credentials"},
+		{"/api/auth/password", changeBody, auth.ErrCredentials, 401, "invalid_credentials"},
+		{"/api/auth/password", changeBody, fmt.Errorf("%w: password", auth.ErrInvalid), 400, "invalid_request"},
+		{"/api/auth/reset", resetBody, auth.ErrResetCode, 403, "invalid_reset_code"},
 		{"/api/auth/login", loginBody, errors.New("mongo secret detail"), 500, "internal"},
 	} {
 		code, body := callWith(t, api.Deps{Auth: fakeAuth{err: tc.err}}, "POST", tc.path, tc.body, true)
@@ -135,6 +147,20 @@ func TestAuth_RateLimitedPerAddress(t *testing.T) {
 	now = now.Add(api.AuthWindow)
 	if rec := from(caddy, "203.0.113.1"); rec.Code != 200 {
 		t.Errorf("still blocked after the window: %d", rec.Code)
+	}
+}
+
+// One count for all: nobody may guess more by going from one route to another.
+func TestAuth_RateLimitCoversEveryWayToGuess(t *testing.T) {
+	h := handler(api.Deps{})
+	paths := []string{"/api/auth/login", "/api/auth/password", "/api/auth/reset"}
+	for i := range api.AuthAttempts {
+		do(h, "POST", paths[i%len(paths)], nil)
+	}
+	for _, p := range paths {
+		if rec := do(h, "POST", p, nil); rec.Code != 429 {
+			t.Errorf("%s: %d", p, rec.Code)
+		}
 	}
 }
 

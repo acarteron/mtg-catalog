@@ -266,6 +266,8 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, http.StatusForbidden, "registration_closed", err.Error())
 	case errors.Is(err, auth.ErrInvite):
 		writeError(w, http.StatusForbidden, "invalid_invite", err.Error())
+	case errors.Is(err, auth.ErrResetCode):
+		writeError(w, http.StatusForbidden, "invalid_reset_code", err.Error())
 	case errors.Is(err, auth.ErrEmailTaken):
 		writeError(w, http.StatusConflict, "email_taken", err.Error())
 	case errors.Is(err, auth.ErrCredentials):

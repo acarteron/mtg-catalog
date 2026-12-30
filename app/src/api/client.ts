@@ -94,6 +94,11 @@ async function answer<T>(sent: Promise<Answer<T>>): Promise<T> {
 
 export const api = {
   login: (email: string, password: string) => answer(http.POST('/api/auth/login', { body: { email, password } })),
+  changePassword: async (email: string, current_password: string, new_password: string): Promise<void> => {
+    await answer(http.POST('/api/auth/password', { body: { email, current_password, new_password } }));
+  },
+  resetPassword: (email: string, code: string, new_password: string) =>
+    answer(http.POST('/api/auth/reset', { body: { email, code, new_password } })),
   resolve: (set: string, collector_number: string, lang: string) =>
     answer(http.POST('/api/cards/resolve', { body: { set, collector_number, lang } })),
   recognize: (lines: { text: string; top: number }[], lang: string) => answer(http.POST('/api/cards/recognize', { body: { lines, lang } })),
