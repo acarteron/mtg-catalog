@@ -81,7 +81,7 @@ func TestCreate_ChecksTheCardPool(t *testing.T) {
 		{"no limit today", Current, []decks.Entry{main("new"), main("digital")}, nil},
 	} {
 		s := Service{Store: &fakeStore{}, Decks: fakeDecks{view("modern", tc.entries...)}, Releases: released, Now: time.Now}
-		_, err := s.Create(context.Background(), "u", "key-12345", "Ann", "d", tc.profile)
+		_, err := s.Create(context.Background(), "u", "key-12345", New{Name: "Ann", DeckID: "d", Profile: tc.profile})
 		var no NotAllowedError
 		errors.As(err, &no)
 		if !slices.Equal(no.Cards, tc.refused) || (tc.refused == nil && err != nil) {
@@ -90,12 +90,21 @@ func TestCreate_ChecksTheCardPool(t *testing.T) {
 	}
 }
 
+func TestCreate_UsesTheLatestRulesByDefault(t *testing.T) {
+	store := &fakeStore{}
+	s := Service{Store: store, Decks: fakeDecks{view("modern", decks.Entry{ScryfallID: "a", Quantity: 60, Board: decks.Main})}, Now: time.Now}
+	_, err := s.Create(context.Background(), "u", "key-12345", New{Name: "Ann", DeckID: "d"})
+	if err != nil || store.created.Profile != Current || Profiles[0].ID != Current {
+		t.Errorf("%q, %v", store.created.Profile, err)
+	}
+}
+
 func TestCreate_FreezesTheDeck(t *testing.T) {
 	store := &fakeStore{}
 	v := view("commander", decks.Entry{ScryfallID: "chief", Quantity: 1, Board: decks.Commander}, decks.Entry{ScryfallID: "land", Quantity: 99, Board: decks.Main},
 		decks.Entry{ScryfallID: "idea", Quantity: 1, Board: decks.Maybe}, decks.Entry{ScryfallID: "side", Quantity: 2, Board: decks.Side})
 	s := Service{Store: store, Decks: fakeDecks{v}, Now: time.Now}
-	if _, err := s.Create(context.Background(), "u", "key-12345", " Ann ", "d", Current); err != nil {
+	if _, err := s.Create(context.Background(), "u", "key-12345", New{Name: " Ann ", DeckID: "d", Profile: Current}); err != nil {
 		t.Fatal(err)
 	}
 	g := store.created
@@ -115,7 +124,7 @@ func TestCreate_RefusesBadRequests(t *testing.T) {
 	ok := view("modern", decks.Entry{ScryfallID: "a", Quantity: 60, Board: decks.Main})
 	try := func(v decks.View, key, name, deck, profile string) error {
 		s := Service{Store: &fakeStore{}, Decks: fakeDecks{v}, Now: time.Now}
-		_, err := s.Create(context.Background(), "u", key, name, deck, profile)
+		_, err := s.Create(context.Background(), "u", key, New{Name: name, DeckID: deck, Profile: profile})
 		return err
 	}
 	for name, err := range map[string]error{

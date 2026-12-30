@@ -1,0 +1,6 @@
+# Only the image of the horde is built from here.
+*
+!rules
+!horde
+rules/target
+horde/target

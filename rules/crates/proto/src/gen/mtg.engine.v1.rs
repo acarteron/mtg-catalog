@@ -36,6 +36,9 @@ pub struct Seat {
     pub name: ::prost::alloc::string::String,
     #[prost(message, repeated, tag = "2")]
     pub piles: ::prost::alloc::vec::Vec<Pile>,
+    /// See Player.automatic. It has no hand, and never starts.
+    #[prost(bool, tag = "3")]
+    pub automatic: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct Pile {
@@ -57,6 +60,9 @@ pub struct Apply {
     pub command: ::core::option::Option<super::super::game::v1::Command>,
     #[prost(bytes = "vec", tag = "4")]
     pub seed: ::prost::alloc::vec::Vec<u8>,
+    /// Seat whose view is wanted in the answer, or 0.
+    #[prost(uint32, tag = "5")]
+    pub view: u32,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct Views {
@@ -70,11 +76,12 @@ pub struct Response {
     pub state: ::prost::alloc::vec::Vec<u8>,
     #[prost(uint64, tag = "2")]
     pub seq: u64,
+    /// One per seat, in order, or only the one asked for by Apply.
+    #[prost(message, repeated, tag = "4")]
+    pub views: ::prost::alloc::vec::Vec<super::super::game::v1::View>,
     /// One per seat, in order. The server fills in the game, the date and the identifiers.
     #[prost(message, repeated, tag = "3")]
     pub events: ::prost::alloc::vec::Vec<super::super::game::v1::Event>,
-    #[prost(message, repeated, tag = "4")]
-    pub views: ::prost::alloc::vec::Vec<super::super::game::v1::View>,
     #[prost(bool, tag = "5")]
     pub finished: bool,
     #[prost(uint32, tag = "6")]
@@ -82,4 +89,28 @@ pub struct Response {
     /// When set, nothing else is.
     #[prost(message, optional, tag = "7")]
     pub error: ::core::option::Option<super::super::game::v1::Error>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Think {
+    #[prost(uint32, tag = "1")]
+    pub seat: u32,
+    /// As the seat sees it, after the event.
+    #[prost(message, optional, tag = "2")]
+    pub view: ::core::option::Option<super::super::game::v1::View>,
+    /// What just happened, as the seat sees it. Absent when the question is only what to do now.
+    #[prost(message, optional, tag = "3")]
+    pub event: ::core::option::Option<super::super::game::v1::Event>,
+    #[prost(bytes = "vec", tag = "4")]
+    pub memory: ::prost::alloc::vec::Vec<u8>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Thought {
+    #[prost(bytes = "vec", tag = "1")]
+    pub memory: ::prost::alloc::vec::Vec<u8>,
+    /// What to do now. Absent: wait for the players.
+    #[prost(message, optional, tag = "2")]
+    pub command: ::core::option::Option<super::super::game::v1::Command>,
+    /// When set, nothing else is.
+    #[prost(string, tag = "3")]
+    pub error: ::prost::alloc::string::String,
 }

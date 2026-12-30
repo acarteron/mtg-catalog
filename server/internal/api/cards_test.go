@@ -167,8 +167,8 @@ func TestSearch_FollowsTheContract(t *testing.T) {
 
 func TestResolve_GivesTheTextWrittenOnTheCard(t *testing.T) {
 	cat := &fakeCatalog{resolved: cards.Resolved{Card: cards.Card{
-		ScryfallID: "s", TypeLine: "Instant", OracleText: "Deal 3.", PrintedType: "Éphémère", PrintedText: "Inflige 3.",
-		Faces: []cards.Face{{Name: "A", PrintedType: "Créature", PrintedText: "Vol"}},
+		ScryfallID: "s", TypeLine: "Instant", OracleText: "Deal 3.", PrintedType: "Éphémère", PrintedText: "Inflige 3.", Loyalty: "4",
+		Faces: []cards.Face{{Name: "A", PrintedType: "Créature", PrintedText: "Vol", Power: "1+*", Toughness: "0"}},
 	}}}
 	code, body := call(t, cat, "POST", "/api/cards/resolve", `{"set":"a","collector_number":"1","lang":"fr"}`, true)
 	if code != 200 {
@@ -176,6 +176,7 @@ func TestResolve_GivesTheTextWrittenOnTheCard(t *testing.T) {
 	}
 	for _, want := range []string{
 		`"printed_type_line":"Éphémère"`, `"printed_text":"Inflige 3."`, `"printed_type_line":"Créature"`, `"printed_text":"Vol"`, `"oracle_text":"Deal 3."`,
+		`"loyalty":"4"`, `"power":"1+*"`, `"toughness":"0"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("no %s in %s", want, body)

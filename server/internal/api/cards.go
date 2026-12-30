@@ -43,6 +43,9 @@ type cardJSON struct {
 	OracleText      string      `json:"oracle_text"`
 	PrintedType     string      `json:"printed_type_line,omitempty"`
 	PrintedText     string      `json:"printed_text,omitempty"`
+	Power           string      `json:"power,omitempty"`
+	Toughness       string      `json:"toughness,omitempty"`
+	Loyalty         string      `json:"loyalty,omitempty"`
 	Images          *imagesJSON `json:"images"`
 	Faces           []faceJSON  `json:"faces"`
 	Prices          []priceJSON `json:"prices"`
@@ -57,6 +60,9 @@ type faceJSON struct {
 	OracleText  string      `json:"oracle_text"`
 	PrintedType string      `json:"printed_type_line,omitempty"`
 	PrintedText string      `json:"printed_text,omitempty"`
+	Power       string      `json:"power,omitempty"`
+	Toughness   string      `json:"toughness,omitempty"`
+	Loyalty     string      `json:"loyalty,omitempty"`
 	Images      *imagesJSON `json:"images"`
 }
 
@@ -88,13 +94,15 @@ func toCard(r cards.Resolved) cardJSON {
 		Set: c.Set, SetName: c.SetName, CollectorNumber: c.CollectorNumber, Lang: c.Lang, Rarity: c.Rarity,
 		TypeLine: c.TypeLine, ManaCost: c.ManaCost, OracleText: c.OracleText,
 		PrintedType: c.PrintedType, PrintedText: c.PrintedText,
+		Power: c.Power, Toughness: c.Toughness, Loyalty: c.Loyalty,
 		Images: (*imagesJSON)(c.Images), Faces: []faceJSON{}, Prices: []priceJSON{},
 		PricesUpdatedAt: c.UpdatedAt.UTC(),
 	}
 	for _, f := range c.Faces {
 		out.Faces = append(out.Faces, faceJSON{
 			Name: f.Name, PrintedName: f.PrintedName, TypeLine: f.TypeLine, ManaCost: f.ManaCost,
-			OracleText: f.OracleText, PrintedType: f.PrintedType, PrintedText: f.PrintedText, Images: (*imagesJSON)(f.Images),
+			OracleText: f.OracleText, PrintedType: f.PrintedType, PrintedText: f.PrintedText,
+			Power: f.Power, Toughness: f.Toughness, Loyalty: f.Loyalty, Images: (*imagesJSON)(f.Images),
 		})
 	}
 	for _, p := range r.Prices {
@@ -266,6 +274,8 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, http.StatusForbidden, "registration_closed", err.Error())
 	case errors.Is(err, auth.ErrInvite):
 		writeError(w, http.StatusForbidden, "invalid_invite", err.Error())
+	case errors.Is(err, auth.ErrResetCode):
+		writeError(w, http.StatusForbidden, "invalid_reset_code", err.Error())
 	case errors.Is(err, auth.ErrEmailTaken):
 		writeError(w, http.StatusConflict, "email_taken", err.Error())
 	case errors.Is(err, auth.ErrCredentials):

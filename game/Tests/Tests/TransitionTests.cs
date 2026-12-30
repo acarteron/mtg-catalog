@@ -120,5 +120,25 @@ namespace Mtg.Tests
             Assert.Equal(2u, bob.Model.View.Outcome.Winner);
             await a.DeleteDeck(deck.Id);
         }
+
+        [LiveFact]
+        public async Task One_player_against_the_horde()
+        {
+            var b = await Login("bot2");
+            var game = await b.CreateHorde("Bob", (await b.Decks())[0].Id, "current", 1, Guid.NewGuid().ToString());
+            Assert.Equal(("horde", "active"), (game.Mode, game.Status));
+            using var bob = new GameConnection(() => new WebSocket(), b.Socket(game), b.Token);
+            var told = new List<string>();
+            bob.Happened += e => told.Add(new Texts("en").Tell(e, bob.Model));
+            bob.Start();
+            await Until(() => bob.Model.View != null, bob);
+            Assert.Equal(2u, bob.Model.Horde.Seat);
+            bob.Send(new Command { Keep = new Keep() });
+            bob.Send(new Command { EndTurn = new EndTurn() });
+            await Until(() => told.Contains("Horde: leaves you time to settle") && bob.Model.MyTurn, bob);
+            bob.Send(new Command { MoveTop = new MoveTop { Count = 30, To = Zone.Graveyard, Seat = 2 } });
+            await Until(() => bob.Model.View.Outcome.Finished, bob);
+            Assert.True(bob.Model.Won);
+        }
     }
 }

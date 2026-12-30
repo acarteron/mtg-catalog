@@ -203,9 +203,11 @@ func (x *Setup) GetSeed() []byte {
 }
 
 type Seat struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Piles         []*Pile                `protobuf:"bytes,2,rep,name=piles,proto3" json:"piles,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Piles []*Pile                `protobuf:"bytes,2,rep,name=piles,proto3" json:"piles,omitempty"`
+	// See Player.automatic. It has no hand, and never starts.
+	Automatic     bool `protobuf:"varint,3,opt,name=automatic,proto3" json:"automatic,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -252,6 +254,13 @@ func (x *Seat) GetPiles() []*Pile {
 		return x.Piles
 	}
 	return nil
+}
+
+func (x *Seat) GetAutomatic() bool {
+	if x != nil {
+		return x.Automatic
+	}
+	return false
 }
 
 type Pile struct {
@@ -316,11 +325,13 @@ func (x *Pile) GetZone() gamepb.Zone {
 }
 
 type Apply struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	State         []byte                 `protobuf:"bytes,1,opt,name=state,proto3" json:"state,omitempty"`
-	Seat          uint32                 `protobuf:"varint,2,opt,name=seat,proto3" json:"seat,omitempty"`
-	Command       *gamepb.Command        `protobuf:"bytes,3,opt,name=command,proto3" json:"command,omitempty"`
-	Seed          []byte                 `protobuf:"bytes,4,opt,name=seed,proto3" json:"seed,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	State   []byte                 `protobuf:"bytes,1,opt,name=state,proto3" json:"state,omitempty"`
+	Seat    uint32                 `protobuf:"varint,2,opt,name=seat,proto3" json:"seat,omitempty"`
+	Command *gamepb.Command        `protobuf:"bytes,3,opt,name=command,proto3" json:"command,omitempty"`
+	Seed    []byte                 `protobuf:"bytes,4,opt,name=seed,proto3" json:"seed,omitempty"`
+	// Seat whose view is wanted in the answer, or 0.
+	View          uint32 `protobuf:"varint,5,opt,name=view,proto3" json:"view,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -383,6 +394,13 @@ func (x *Apply) GetSeed() []byte {
 	return nil
 }
 
+func (x *Apply) GetView() uint32 {
+	if x != nil {
+		return x.View
+	}
+	return 0
+}
+
 type Views struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	State         []byte                 `protobuf:"bytes,1,opt,name=state,proto3" json:"state,omitempty"`
@@ -432,9 +450,10 @@ type Response struct {
 	// The new state, opaque to the server. Empty for Views.
 	State []byte `protobuf:"bytes,1,opt,name=state,proto3" json:"state,omitempty"`
 	Seq   uint64 `protobuf:"varint,2,opt,name=seq,proto3" json:"seq,omitempty"`
+	// One per seat, in order, or only the one asked for by Apply.
+	Views []*gamepb.View `protobuf:"bytes,4,rep,name=views,proto3" json:"views,omitempty"`
 	// One per seat, in order. The server fills in the game, the date and the identifiers.
 	Events   []*gamepb.Event `protobuf:"bytes,3,rep,name=events,proto3" json:"events,omitempty"`
-	Views    []*gamepb.View  `protobuf:"bytes,4,rep,name=views,proto3" json:"views,omitempty"`
 	Finished bool            `protobuf:"varint,5,opt,name=finished,proto3" json:"finished,omitempty"`
 	Winner   uint32          `protobuf:"varint,6,opt,name=winner,proto3" json:"winner,omitempty"`
 	// When set, nothing else is.
@@ -487,16 +506,16 @@ func (x *Response) GetSeq() uint64 {
 	return 0
 }
 
-func (x *Response) GetEvents() []*gamepb.Event {
+func (x *Response) GetViews() []*gamepb.View {
 	if x != nil {
-		return x.Events
+		return x.Views
 	}
 	return nil
 }
 
-func (x *Response) GetViews() []*gamepb.View {
+func (x *Response) GetEvents() []*gamepb.Event {
 	if x != nil {
-		return x.Views
+		return x.Events
 	}
 	return nil
 }
@@ -522,6 +541,138 @@ func (x *Response) GetError() *gamepb.Error {
 	return nil
 }
 
+type Think struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Seat  uint32                 `protobuf:"varint,1,opt,name=seat,proto3" json:"seat,omitempty"`
+	// As the seat sees it, after the event.
+	View *gamepb.View `protobuf:"bytes,2,opt,name=view,proto3" json:"view,omitempty"`
+	// What just happened, as the seat sees it. Absent when the question is only what to do now.
+	Event         *gamepb.Event `protobuf:"bytes,3,opt,name=event,proto3" json:"event,omitempty"`
+	Memory        []byte        `protobuf:"bytes,4,opt,name=memory,proto3" json:"memory,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Think) Reset() {
+	*x = Think{}
+	mi := &file_mtg_engine_v1_engine_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Think) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Think) ProtoMessage() {}
+
+func (x *Think) ProtoReflect() protoreflect.Message {
+	mi := &file_mtg_engine_v1_engine_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Think.ProtoReflect.Descriptor instead.
+func (*Think) Descriptor() ([]byte, []int) {
+	return file_mtg_engine_v1_engine_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *Think) GetSeat() uint32 {
+	if x != nil {
+		return x.Seat
+	}
+	return 0
+}
+
+func (x *Think) GetView() *gamepb.View {
+	if x != nil {
+		return x.View
+	}
+	return nil
+}
+
+func (x *Think) GetEvent() *gamepb.Event {
+	if x != nil {
+		return x.Event
+	}
+	return nil
+}
+
+func (x *Think) GetMemory() []byte {
+	if x != nil {
+		return x.Memory
+	}
+	return nil
+}
+
+type Thought struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Memory []byte                 `protobuf:"bytes,1,opt,name=memory,proto3" json:"memory,omitempty"`
+	// What to do now. Absent: wait for the players.
+	Command *gamepb.Command `protobuf:"bytes,2,opt,name=command,proto3" json:"command,omitempty"`
+	// When set, nothing else is.
+	Error         string `protobuf:"bytes,3,opt,name=error,proto3" json:"error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Thought) Reset() {
+	*x = Thought{}
+	mi := &file_mtg_engine_v1_engine_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Thought) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Thought) ProtoMessage() {}
+
+func (x *Thought) ProtoReflect() protoreflect.Message {
+	mi := &file_mtg_engine_v1_engine_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Thought.ProtoReflect.Descriptor instead.
+func (*Thought) Descriptor() ([]byte, []int) {
+	return file_mtg_engine_v1_engine_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *Thought) GetMemory() []byte {
+	if x != nil {
+		return x.Memory
+	}
+	return nil
+}
+
+func (x *Thought) GetCommand() *gamepb.Command {
+	if x != nil {
+		return x.Command
+	}
+	return nil
+}
+
+func (x *Thought) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
 var File_mtg_engine_v1_engine_proto protoreflect.FileDescriptor
 
 const file_mtg_engine_v1_engine_proto_rawDesc = "" +
@@ -537,29 +688,40 @@ const file_mtg_engine_v1_engine_proto_rawDesc = "" +
 	"\bmulligan\x18\x02 \x01(\x0e2\x15.mtg.game.v1.MulliganR\bmulligan\x12\x12\n" +
 	"\x04life\x18\x03 \x01(\x11R\x04life\x12)\n" +
 	"\x05seats\x18\x04 \x03(\v2\x13.mtg.engine.v1.SeatR\x05seats\x12\x12\n" +
-	"\x04seed\x18\x05 \x01(\fR\x04seed\"E\n" +
+	"\x04seed\x18\x05 \x01(\fR\x04seed\"c\n" +
 	"\x04Seat\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12)\n" +
-	"\x05piles\x18\x02 \x03(\v2\x13.mtg.engine.v1.PileR\x05piles\"j\n" +
+	"\x05piles\x18\x02 \x03(\v2\x13.mtg.engine.v1.PileR\x05piles\x12\x1c\n" +
+	"\tautomatic\x18\x03 \x01(\bR\tautomatic\"j\n" +
 	"\x04Pile\x12%\n" +
 	"\x04card\x18\x01 \x01(\v2\x11.mtg.game.v1.CardR\x04card\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\rR\x05count\x12%\n" +
-	"\x04zone\x18\x03 \x01(\x0e2\x11.mtg.game.v1.ZoneR\x04zone\"u\n" +
+	"\x04zone\x18\x03 \x01(\x0e2\x11.mtg.game.v1.ZoneR\x04zone\"\x89\x01\n" +
 	"\x05Apply\x12\x14\n" +
 	"\x05state\x18\x01 \x01(\fR\x05state\x12\x12\n" +
 	"\x04seat\x18\x02 \x01(\rR\x04seat\x12.\n" +
 	"\acommand\x18\x03 \x01(\v2\x14.mtg.game.v1.CommandR\acommand\x12\x12\n" +
-	"\x04seed\x18\x04 \x01(\fR\x04seed\"\x1d\n" +
+	"\x04seed\x18\x04 \x01(\fR\x04seed\x12\x12\n" +
+	"\x04view\x18\x05 \x01(\rR\x04view\"\x1d\n" +
 	"\x05Views\x12\x14\n" +
 	"\x05state\x18\x01 \x01(\fR\x05state\"\xe5\x01\n" +
 	"\bResponse\x12\x14\n" +
 	"\x05state\x18\x01 \x01(\fR\x05state\x12\x10\n" +
-	"\x03seq\x18\x02 \x01(\x04R\x03seq\x12*\n" +
-	"\x06events\x18\x03 \x03(\v2\x12.mtg.game.v1.EventR\x06events\x12'\n" +
-	"\x05views\x18\x04 \x03(\v2\x11.mtg.game.v1.ViewR\x05views\x12\x1a\n" +
+	"\x03seq\x18\x02 \x01(\x04R\x03seq\x12'\n" +
+	"\x05views\x18\x04 \x03(\v2\x11.mtg.game.v1.ViewR\x05views\x12*\n" +
+	"\x06events\x18\x03 \x03(\v2\x12.mtg.game.v1.EventR\x06events\x12\x1a\n" +
 	"\bfinished\x18\x05 \x01(\bR\bfinished\x12\x16\n" +
 	"\x06winner\x18\x06 \x01(\rR\x06winner\x12(\n" +
-	"\x05error\x18\a \x01(\v2\x12.mtg.game.v1.ErrorR\x05errorB3Z1github.com/acarteron/mtg/server/internal/enginepbb\x06proto3"
+	"\x05error\x18\a \x01(\v2\x12.mtg.game.v1.ErrorR\x05error\"\x84\x01\n" +
+	"\x05Think\x12\x12\n" +
+	"\x04seat\x18\x01 \x01(\rR\x04seat\x12%\n" +
+	"\x04view\x18\x02 \x01(\v2\x11.mtg.game.v1.ViewR\x04view\x12(\n" +
+	"\x05event\x18\x03 \x01(\v2\x12.mtg.game.v1.EventR\x05event\x12\x16\n" +
+	"\x06memory\x18\x04 \x01(\fR\x06memory\"g\n" +
+	"\aThought\x12\x16\n" +
+	"\x06memory\x18\x01 \x01(\fR\x06memory\x12.\n" +
+	"\acommand\x18\x02 \x01(\v2\x14.mtg.game.v1.CommandR\acommand\x12\x14\n" +
+	"\x05error\x18\x03 \x01(\tR\x05errorB3Z1github.com/acarteron/mtg/server/internal/enginepbb\x06proto3"
 
 var (
 	file_mtg_engine_v1_engine_proto_rawDescOnce sync.Once
@@ -573,7 +735,7 @@ func file_mtg_engine_v1_engine_proto_rawDescGZIP() []byte {
 	return file_mtg_engine_v1_engine_proto_rawDescData
 }
 
-var file_mtg_engine_v1_engine_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_mtg_engine_v1_engine_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_mtg_engine_v1_engine_proto_goTypes = []any{
 	(*Request)(nil),        // 0: mtg.engine.v1.Request
 	(*Setup)(nil),          // 1: mtg.engine.v1.Setup
@@ -582,32 +744,37 @@ var file_mtg_engine_v1_engine_proto_goTypes = []any{
 	(*Apply)(nil),          // 4: mtg.engine.v1.Apply
 	(*Views)(nil),          // 5: mtg.engine.v1.Views
 	(*Response)(nil),       // 6: mtg.engine.v1.Response
-	(gamepb.Mulligan)(0),   // 7: mtg.game.v1.Mulligan
-	(*gamepb.Card)(nil),    // 8: mtg.game.v1.Card
-	(gamepb.Zone)(0),       // 9: mtg.game.v1.Zone
-	(*gamepb.Command)(nil), // 10: mtg.game.v1.Command
-	(*gamepb.Event)(nil),   // 11: mtg.game.v1.Event
-	(*gamepb.View)(nil),    // 12: mtg.game.v1.View
-	(*gamepb.Error)(nil),   // 13: mtg.game.v1.Error
+	(*Think)(nil),          // 7: mtg.engine.v1.Think
+	(*Thought)(nil),        // 8: mtg.engine.v1.Thought
+	(gamepb.Mulligan)(0),   // 9: mtg.game.v1.Mulligan
+	(*gamepb.Card)(nil),    // 10: mtg.game.v1.Card
+	(gamepb.Zone)(0),       // 11: mtg.game.v1.Zone
+	(*gamepb.Command)(nil), // 12: mtg.game.v1.Command
+	(*gamepb.View)(nil),    // 13: mtg.game.v1.View
+	(*gamepb.Event)(nil),   // 14: mtg.game.v1.Event
+	(*gamepb.Error)(nil),   // 15: mtg.game.v1.Error
 }
 var file_mtg_engine_v1_engine_proto_depIdxs = []int32{
 	1,  // 0: mtg.engine.v1.Request.setup:type_name -> mtg.engine.v1.Setup
 	4,  // 1: mtg.engine.v1.Request.apply:type_name -> mtg.engine.v1.Apply
 	5,  // 2: mtg.engine.v1.Request.views:type_name -> mtg.engine.v1.Views
-	7,  // 3: mtg.engine.v1.Setup.mulligan:type_name -> mtg.game.v1.Mulligan
+	9,  // 3: mtg.engine.v1.Setup.mulligan:type_name -> mtg.game.v1.Mulligan
 	2,  // 4: mtg.engine.v1.Setup.seats:type_name -> mtg.engine.v1.Seat
 	3,  // 5: mtg.engine.v1.Seat.piles:type_name -> mtg.engine.v1.Pile
-	8,  // 6: mtg.engine.v1.Pile.card:type_name -> mtg.game.v1.Card
-	9,  // 7: mtg.engine.v1.Pile.zone:type_name -> mtg.game.v1.Zone
-	10, // 8: mtg.engine.v1.Apply.command:type_name -> mtg.game.v1.Command
-	11, // 9: mtg.engine.v1.Response.events:type_name -> mtg.game.v1.Event
-	12, // 10: mtg.engine.v1.Response.views:type_name -> mtg.game.v1.View
-	13, // 11: mtg.engine.v1.Response.error:type_name -> mtg.game.v1.Error
-	12, // [12:12] is the sub-list for method output_type
-	12, // [12:12] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	10, // 6: mtg.engine.v1.Pile.card:type_name -> mtg.game.v1.Card
+	11, // 7: mtg.engine.v1.Pile.zone:type_name -> mtg.game.v1.Zone
+	12, // 8: mtg.engine.v1.Apply.command:type_name -> mtg.game.v1.Command
+	13, // 9: mtg.engine.v1.Response.views:type_name -> mtg.game.v1.View
+	14, // 10: mtg.engine.v1.Response.events:type_name -> mtg.game.v1.Event
+	15, // 11: mtg.engine.v1.Response.error:type_name -> mtg.game.v1.Error
+	13, // 12: mtg.engine.v1.Think.view:type_name -> mtg.game.v1.View
+	14, // 13: mtg.engine.v1.Think.event:type_name -> mtg.game.v1.Event
+	12, // 14: mtg.engine.v1.Thought.command:type_name -> mtg.game.v1.Command
+	15, // [15:15] is the sub-list for method output_type
+	15, // [15:15] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_mtg_engine_v1_engine_proto_init() }
@@ -626,7 +793,7 @@ func file_mtg_engine_v1_engine_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_mtg_engine_v1_engine_proto_rawDesc), len(file_mtg_engine_v1_engine_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   7,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

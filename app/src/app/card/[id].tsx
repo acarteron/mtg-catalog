@@ -5,9 +5,9 @@ import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { ApiError, type Change, codeOf, type Condition, type Finish } from '@/api/client';
 import { parseQuantity } from '@/lib/input';
 import { useCard, useCollection, useRemove, useUpdate } from '@/lib/queries';
-import { cardImages, cardText, type Row } from '@/lib/rows';
+import { cardImages, type Row } from '@/lib/rows';
 import { useTexts } from '@/lib/settings';
-import { CardText } from '@/ui/card-text';
+import { Faces } from '@/ui/faces';
 import { Button, CardImage, Choice, Field, Label, Notice, optionsOf, styles } from '@/ui/kit';
 
 export default function Detail() {
@@ -69,12 +69,7 @@ function Line({ row }: { row: Row }) {
           <Label>{t.copyIn(t.language(row.language))}</Label>
           <Label>{t.unitPrice(t.price(row.price))}</Label>
           {card ? <Label tone="muted">{t.priceDate(t.date(card.prices_updated_at))}</Label> : null}
-          {(card ? cardText(card) : []).map((f, i) => (
-            <View key={i} style={{ gap: 2 }}>
-              <CardText tone="strong">{[f.type, f.mana].filter(Boolean).join('  ')}</CardText>
-              {f.text ? <CardText>{f.text}</CardText> : null}
-            </View>
-          ))}
+          {card ? <Faces card={card} /> : null}
         </View>
       </View>
       <Field label={t.quantity} value={quantity} onChangeText={(s) => setEdit({ ...edit, quantity: s })} inputMode="numeric" selectTextOnFocus />

@@ -79,6 +79,7 @@ impl Table {
             mulligans: p.mulligans,
             kept: p.kept,
             conceded: p.conceded,
+            automatic: p.automatic,
         }
     }
 

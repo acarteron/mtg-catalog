@@ -11,6 +11,8 @@ type Value = {
   session: Session | null;
   expired: boolean;
   signIn(email: string, password: string): Promise<void>;
+  /** Chooses another password with a code from the server's administrator, and logs in. */
+  reset(email: string, code: string, password: string): Promise<void>;
   signOut(): Promise<void>;
 };
 
@@ -57,9 +59,9 @@ export function SessionProvider({ children }: PropsWithChildren) {
     return () => void closeCopy.current();
   }, [begin]);
 
-  const signIn = useCallback(
-    async (email: string, password: string) => {
-      const { token, user } = await api.login(email, password);
+  const enter = useCallback(
+    async (asked: ReturnType<typeof api.login>) => {
+      const { token, user } = await asked;
       const session = { token, email: user.email };
       await write(key, JSON.stringify(session));
       await begin(session);
@@ -67,6 +69,14 @@ export function SessionProvider({ children }: PropsWithChildren) {
     [begin],
   );
 
-  const value = useMemo(() => ({ ...state, signIn, signOut: () => end(false) }), [state, signIn, end]);
+  const value = useMemo(
+    () => ({
+      ...state,
+      signIn: (email: string, password: string) => enter(api.login(email, password)),
+      reset: (email: string, code: string, password: string) => enter(api.resetPassword(email, code, password)),
+      signOut: () => end(false),
+    }),
+    [state, enter, end],
+  );
   return <Context value={value}>{children}</Context>;
 }

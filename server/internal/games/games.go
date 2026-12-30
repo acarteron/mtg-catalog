@@ -41,8 +41,11 @@ func (e NotAllowedError) Error() string {
 const (
 	Waiting, Active, Finished = "waiting", "active", "finished"
 
-	sandbox  = "sandbox"
-	maxCards = 1000
+	// In Sandbox two players face each other. In Horde, one to three play together against a program.
+	Sandbox, Horde = "sandbox", "horde"
+
+	maxHordePlayers = 3
+	maxCards        = 1000
 	// Without the letters and digits that look alike.
 	codeLetters, codeLength = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", 6
 )
@@ -50,10 +53,12 @@ const (
 type Game struct {
 	ID string
 	// Code is what a player gives to another to join.
-	Code                 string
-	Mode, Profile        string
-	Status               string
-	Life                 int
+	Code          string
+	Mode, Profile string
+	Status        string
+	Life          int
+	// Size is the number of users the game waits for.
+	Size                 int
 	Players              []Player
 	Winner               int
 	CreatedAt, UpdatedAt time.Time
@@ -89,11 +94,14 @@ type Entry struct {
 	// Digest of the state after the command.
 	Digest string
 	At     time.Time
+	// Memory of the horde after the command.
+	Memory []byte
 }
 
 type Snapshot struct {
-	Seq   uint64
-	State []byte
+	Seq    uint64
+	State  []byte
+	Memory []byte
 }
 
 type Store interface {
@@ -102,8 +110,9 @@ type Store interface {
 	Get(ctx context.Context, id string) (Game, error)
 	// ByCode finds a game whose last player is awaited.
 	ByCode(ctx context.Context, code string) (Game, error)
-	// Begin adds the last player and starts the game, or returns ErrFull.
-	Begin(ctx context.Context, id string, p Player, start []byte, at time.Time) (Game, error)
+	// Add adds players from the seat of the first one, and starts the game if start is given. It returns
+	// ErrFull once the game has started, and the game with ErrConflict if that seat has been taken.
+	Add(ctx context.Context, id string, players []Player, start []byte, at time.Time) (Game, error)
 	// List returns the games of the user, last used first.
 	List(ctx context.Context, userID string, limit int) ([]Game, error)
 	// Cancel removes a game that has not started.
@@ -124,8 +133,16 @@ type Asker interface {
 	Do(ctx context.Context, req *enginepb.Request) (*enginepb.Response, error)
 }
 
+type Thinker interface {
+	Think(ctx context.Context, req *enginepb.Think) (*enginepb.Thought, error)
+}
+
 type Decks interface {
 	Get(ctx context.Context, userID, id string) (decks.View, error)
+}
+
+type Names interface {
+	ByName(ctx context.Context, name, lang string) (cards.Resolved, error)
 }
 
 type Releases interface {
@@ -140,6 +157,11 @@ type Service struct {
 	Decks    Decks
 	Releases Releases
 	Now      func() time.Time
+	// Horde plays the horde with cards found in Names. Nil: that mode is not available.
+	Horde Thinker
+	Names Names
+	// HordeDelay is the time between two of its actions, for the players to follow.
+	HordeDelay time.Duration
 	// PingEvery finds the connections that are dead. IdleAfter closes the rooms left empty.
 	PingEvery, IdleAfter time.Duration
 
@@ -161,27 +183,61 @@ func (s *Service) Get(ctx context.Context, userID, id string) (Game, error) {
 	return g, err
 }
 
-func (s *Service) Create(ctx context.Context, userID, key, name, deckID, profileID string) (Game, error) {
+// New is what the creator of a game chooses.
+type New struct {
+	Name, DeckID string
+	// Profile is Current when empty: the latest rules, with every card.
+	Profile string
+	// Mode is Sandbox when empty.
+	Mode string
+	// Players is only for the horde: 1 when absent.
+	Players int
+}
+
+func (s *Service) Create(ctx context.Context, userID, key string, n New) (Game, error) {
 	if len(key) < 8 || len(key) > 100 {
 		return Game{}, fmt.Errorf("%w: Idempotency-Key must have 8 to 100 characters", ErrInvalid)
 	}
-	rules, ok := profile(profileID)
+	rules, ok := profile(cmp.Or(n.Profile, Current))
 	if !ok {
 		return Game{}, fmt.Errorf("%w: unknown rules version", ErrInvalid)
 	}
-	p, life, err := s.player(ctx, userID, name, deckID, rules)
+	mode, size := cmp.Or(n.Mode, Sandbox), 2
+	switch mode {
+	case Sandbox:
+		if n.Players != 0 && n.Players != size {
+			return Game{}, fmt.Errorf("%w: the sandbox is for two players", ErrInvalid)
+		}
+	case Horde:
+		if size = cmp.Or(n.Players, 1); size < 1 || size > maxHordePlayers {
+			return Game{}, fmt.Errorf("%w: 1 to %d players against the horde", ErrInvalid, maxHordePlayers)
+		}
+		if s.Horde == nil {
+			return Game{}, fmt.Errorf("%w: there is no horde on this server", ErrEngine)
+		}
+	default:
+		return Game{}, fmt.Errorf("%w: unknown mode", ErrInvalid)
+	}
+	p, life, err := s.player(ctx, userID, n.Name, n.DeckID, rules)
 	if err != nil {
 		return Game{}, err
 	}
 	p.Seat = 1
 	now := s.now()
-	return s.Store.Create(ctx, Game{
-		Code: newCode(), Mode: sandbox, Profile: rules.ID, Status: Waiting, Life: life,
+	g := Game{
+		Code: newCode(), Mode: mode, Profile: rules.ID, Status: Waiting, Life: life, Size: size,
 		Players: []Player{p}, CreatedAt: now, UpdatedAt: now,
-	}, key)
+	}
+	if size == 1 {
+		if g.Players, g.Start, err = s.start(ctx, g, rules); err != nil {
+			return Game{}, err
+		}
+		g.Status = Active
+	}
+	return s.Store.Create(ctx, g, key)
 }
 
-// Join takes the last seat and starts the game. Joining again changes nothing.
+// Join takes the next seat, and starts the game if it was the last one. Joining again changes nothing.
 func (s *Service) Join(ctx context.Context, userID, code, name, deckID string) (Game, error) {
 	g, err := s.Store.ByCode(ctx, strings.ToUpper(strings.TrimSpace(code)))
 	if err != nil {
@@ -201,12 +257,41 @@ func (s *Service) Join(ctx context.Context, userID, code, name, deckID string) (
 	if err != nil {
 		return Game{}, err
 	}
-	p.Seat = 2
+	for {
+		p.Seat = len(g.Players) + 1
+		added := []Player{p}
+		var start []byte
+		if p.Seat == g.Size {
+			full := g
+			full.Players = append(slices.Clone(g.Players), p)
+			var all []Player
+			if all, start, err = s.start(ctx, full, rules); err != nil {
+				return Game{}, err
+			}
+			added = all[len(g.Players):]
+		}
+		// In conflict, someone else took the seat: the next one may be free.
+		if g, err = s.Store.Add(ctx, g.ID, added, start, s.now()); !errors.Is(err, ErrConflict) {
+			return g, err
+		}
+	}
+}
+
+// start gives all the players, the horde last if there is one, and the first state.
+func (s *Service) start(ctx context.Context, g Game, rules Profile) ([]Player, []byte, error) {
+	players := slices.Clone(g.Players)
+	if g.Mode == Horde {
+		horde, err := s.horde(ctx, len(players), rules)
+		if err != nil {
+			return nil, nil, err
+		}
+		players = append(players, horde)
+	}
 	setup := &enginepb.Setup{RulesProfile: rules.ID, Mulligan: rules.Mulligan, Life: int32(g.Life), Seed: newSeed()}
-	for _, each := range append(slices.Clone(g.Players), p) {
+	for _, each := range players {
 		var seat enginepb.Seat
 		if err := proto.Unmarshal(each.Deck, &seat); err != nil {
-			return Game{}, err
+			return nil, nil, err
 		}
 		setup.Seats = append(setup.Seats, &seat)
 	}
@@ -214,18 +299,28 @@ func (s *Service) Join(ctx context.Context, userID, code, name, deckID string) (
 	defer cancel()
 	res, err := s.Engine.Do(ctx, &enginepb.Request{Kind: &enginepb.Request_Setup{Setup: setup}})
 	if err != nil {
-		return Game{}, err
+		return nil, nil, err
 	}
 	if res.Error != nil {
-		return Game{}, fmt.Errorf("%w: %s", ErrInvalid, res.Error.Message)
+		return nil, nil, fmt.Errorf("%w: %s", ErrInvalid, res.Error.Message)
 	}
-	return s.Store.Begin(ctx, g.ID, p, res.State, s.now())
+	if g.Mode == Horde {
+		// Better to know now that it does not answer.
+		if _, err := s.think(ctx, res.State, uint32(len(players)), nil); err != nil {
+			return nil, nil, err
+		}
+	}
+	return players, res.State, nil
 }
 
-// Cancel removes a game nobody joined.
+// Cancel removes a game that has not started, for its creator only.
 func (s *Service) Cancel(ctx context.Context, userID, id string) error {
-	if _, err := s.Get(ctx, userID, id); err != nil {
+	g, err := s.Get(ctx, userID, id)
+	if err != nil {
 		return err
+	}
+	if g.Players[0].UserID != userID {
+		return fmt.Errorf("%w: only its creator removes a game", ErrInvalid)
 	}
 	return s.Store.Cancel(ctx, id)
 }

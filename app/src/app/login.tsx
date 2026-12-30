@@ -35,6 +35,7 @@ export default function Login() {
         <Field label={t.email} value={email} onChangeText={setEmail} inputMode="email" autoCapitalize="none" autoComplete="email" onSubmitEditing={submit} />
         <Field label={t.password} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoComplete="current-password" onSubmitEditing={submit} />
         <Button label={t.logIn} onPress={submit} busy={busy} />
+        <Button label={t.forgotten} kind="plain" onPress={() => router.push('/reset')} />
         <Label tone="muted">{server}</Label>
         <Button label={t.settings} kind="plain" onPress={() => router.push('/settings')} />
       </View>

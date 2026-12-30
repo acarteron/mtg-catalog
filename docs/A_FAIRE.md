@@ -65,10 +65,17 @@ Pour un essai local sur telephone, sans rien acheter: voir "Local network" dans 
 ## Avant d'essayer le jeu (phase 7)
 
 - [ ] Liberer de la place: Unity demande environ 9 Go, 13 Go avec Android, plus 6 Go environ pendant l'installation. Il en restait 15 le 2026-12-29.
-- [ ] Installer Unity Hub, se connecter avec un compte Unity (licence Personal, gratuite sous conditions de revenus: https://unity.com/products/unity-personal) et installer la version 6000.3.31f1. Cocher "Android Build Support" pour la tablette.
-- [ ] Redeployer le serveur (`deploy/smoke.sh`): il lui faut le nouveau service `engine`.
+- [x] Installer Unity Hub, se connecter avec un compte Unity (licence Personal, gratuite sous conditions de revenus: https://unity.com/products/unity-personal) et installer la version 6000.7.1f1. Cocher "Android Build Support" pour la tablette.
+- [x] Redeployer le serveur (`deploy/smoke.sh`): il lui faut le nouveau service `engine`.
 - [ ] Creer un second compte pour l'adversaire automatique, puis suivre `game/README.md`.
 - [ ] Noter ce qui ne va pas a l'ecran, et le resultat du "Test de fluidite" sur la tablette.
+
+## Pour jouer contre la Horde (phase 7b)
+
+- [x] Preparer les sources, dont celles d'Estran (acces GitHub requis): `horde/vendor.sh`. Le dossier `horde/vendor/` reste sur la machine, il est ignore par Git.
+- [x] Ajouter `COMPOSE_PROFILES=horde` dans `deploy/.env`, puis relancer `deploy/smoke.sh`.
+- [ ] Jouer une partie seul et noter si la horde est trop forte ou trop faible. Les reglages sont dans `horde/content/` et dans `horde/src/wave.rs`.
+- [ ] Avant de donner l'image Docker ou le programme a quelqu'un: choisir la licence d'Estran.
 
 ## Utile des maintenant, sans bloquer
 

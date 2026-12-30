@@ -23,6 +23,23 @@ func (f *fakeAccounts) SetPassword(_ context.Context, email, password string) er
 	return nil
 }
 
+func (f *fakeAccounts) ResetCode(_ context.Context, email string) (string, error) {
+	f.calls = append(f.calls, "reset "+email)
+	return "ABCD-EFGH-JKMN", nil
+}
+
+func TestManageUser_ResetGivesACodeWithoutAskingAPassword(t *testing.T) {
+	f := &fakeAccounts{}
+	var out bytes.Buffer
+	ask := func() (string, error) { return "", errors.New("asked") }
+	if err := manageUser(context.Background(), f, "reset", "a@example.com", ask, &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.calls) != 1 || f.calls[0] != "reset a@example.com" || !strings.Contains(out.String(), "ABCD-EFGH-JKMN") {
+		t.Errorf("%q, printed %q", f.calls, out.String())
+	}
+}
+
 func TestManageUser(t *testing.T) {
 	for _, action := range []string{"add", "password"} {
 		f := &fakeAccounts{}
@@ -80,7 +97,7 @@ func TestConfirmed(t *testing.T) {
 }
 
 func TestCommand(t *testing.T) {
-	for _, args := range [][]string{{}, {"sync"}, {"user", "add", "a@example.com"}, {"user", "password", "a@example.com"}} {
+	for _, args := range [][]string{{}, {"sync"}, {"user", "add", "a@example.com"}, {"user", "password", "a@example.com"}, {"user", "reset", "a@example.com"}} {
 		if _, err := command(args); err != nil {
 			t.Errorf("%q: %v", args, err)
 		}

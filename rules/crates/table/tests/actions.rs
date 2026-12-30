@@ -302,6 +302,7 @@ fn face_down_cards_are_known_to_their_controller() {
         &mut t,
         1,
         A::MoveTop(MoveTop {
+            seat: 0,
             count: 1,
             to: EXILE,
             face_down: true,
@@ -673,4 +674,119 @@ fn talking_then_conceding_ends_the_game() {
             text: "Bien joué".into(),
         }),
     );
+}
+
+/// One or two players against a horde, which has the last seat.
+fn horde(players: usize) -> Table {
+    let mut s = setup(40, Mulligan::London);
+    let mut last = s.seats.pop().unwrap();
+    if players == 2 {
+        s.seats.push(last.clone());
+    }
+    last.automatic = true;
+    s.seats.push(last);
+    Table::new(&s).unwrap()
+}
+
+#[test]
+fn a_horde_has_no_hand_and_never_starts() {
+    for n in 0..20 {
+        let mut s = setup(40, Mulligan::London);
+        s.seats[1].automatic = true;
+        s.seed = seed(n);
+        let v = Table::new(&s).unwrap().view(1);
+        assert_eq!((zone(&v, 2, HAND).count, zone(&v, 2, LIB).count), (0, 40));
+        assert!(v.players[1].automatic && v.players[1].kept && !v.players[0].kept);
+        assert_eq!(v.turn.unwrap().active, 1);
+    }
+    let mut nobody = setup(40, Mulligan::London);
+    nobody.seats.iter_mut().for_each(|s| s.automatic = true);
+    assert!(Table::new(&nobody).is_err());
+}
+
+#[test]
+fn the_players_act_on_the_cards_of_the_horde() {
+    let mut t = horde(2);
+    act(
+        &mut t,
+        3,
+        A::MoveTop(MoveTop {
+            count: 2,
+            to: FIELD,
+            ..Default::default()
+        }),
+    );
+    let ids = zone(&t.view(1), 0, FIELD).ids;
+    act(
+        &mut t,
+        1,
+        A::Tap(Tap {
+            ids: vec![ids[0]],
+            tapped: true,
+        }),
+    );
+    act(&mut t, 2, to(&[ids[0]], GRAVE));
+    assert_eq!(zone(&t.view(1), 3, GRAVE).count, 1);
+    // Damage: the first cards of its library.
+    act(
+        &mut t,
+        1,
+        A::MoveTop(MoveTop {
+            count: 5,
+            to: GRAVE,
+            seat: 3,
+            ..Default::default()
+        }),
+    );
+    assert_eq!(
+        (
+            zone(&t.view(1), 3, GRAVE).count,
+            zone(&t.view(1), 3, LIB).count
+        ),
+        (6, 33)
+    );
+    // Not on those of each other, nor it on theirs.
+    let mine = play(&mut t, 1);
+    for seat in [2, 3] {
+        assert_eq!(refused(&t, seat, to(&[mine], GRAVE)), ErrorCode::NotYours);
+    }
+    let top = |seat| {
+        A::MoveTop(MoveTop {
+            count: 1,
+            to: GRAVE,
+            seat,
+            ..Default::default()
+        })
+    };
+    assert_eq!(refused(&t, 1, top(2)), ErrorCode::NotYours);
+    assert_eq!(refused(&t, 3, top(1)), ErrorCode::NotYours);
+    assert_eq!(refused(&t, 1, top(9)), ErrorCode::Illegal);
+}
+
+#[test]
+fn the_players_win_or_lose_together_against_the_horde() {
+    let mut t = horde(2);
+    act(&mut t, 1, A::Concede(Concede {}));
+    assert!(!t.finished());
+    let mut lost = t.clone();
+    act(&mut lost, 2, A::Concede(Concede {}));
+    assert_eq!((lost.finished(), lost.winner()), (true, 3));
+    act(&mut t, 3, A::Concede(Concede {}));
+    assert_eq!((t.finished(), t.winner()), (true, 2));
+}
+
+#[test]
+fn only_a_horde_announces() {
+    let mut t = horde(1);
+    let say = || {
+        A::Announce(Announce {
+            text: "ease fast-loss".into(),
+        })
+    };
+    let h = act(&mut t, 2, say());
+    assert_eq!(
+        (h.kind(), h.text.as_str()),
+        (happened::Kind::Announce, "ease fast-loss")
+    );
+    assert_eq!(refused(&t, 1, say()), ErrorCode::Illegal);
 }

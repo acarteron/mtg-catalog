@@ -16,7 +16,7 @@ import (
 
 const maxFrame = 16 << 20
 
-// Engine asks the Rust process. It holds nothing between two questions, so a question can be asked
+// Engine asks a Rust process: the engine, or the horde. It holds nothing between two questions, so a question can be asked
 // again to another process when the first one dies.
 type Engine struct {
 	path string
@@ -28,15 +28,30 @@ type Engine struct {
 func NewEngine(path string) *Engine { return &Engine{path: path} }
 
 func (e *Engine) Do(ctx context.Context, req *enginepb.Request) (*enginepb.Response, error) {
+	var res enginepb.Response
+	return &res, e.question(ctx, req, &res)
+}
+
+// Think asks the horde. Its refusal is an error too: the game cannot go on without it.
+func (e *Engine) Think(ctx context.Context, req *enginepb.Think) (*enginepb.Thought, error) {
+	var res enginepb.Thought
+	err := e.question(ctx, req, &res)
+	if err == nil && res.Error != "" {
+		err = fmt.Errorf("%w: horde: %s", ErrEngine, res.Error)
+	}
+	return &res, err
+}
+
+func (e *Engine) question(ctx context.Context, req, res proto.Message) error {
 	if e.path == "" {
-		return nil, fmt.Errorf("%w: ENGINE_SOCKET is not set", ErrEngine)
+		return fmt.Errorf("%w: its socket is not set", ErrEngine)
 	}
 	data, err := proto.Marshal(req)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if len(data) > maxFrame {
-		return nil, errors.New("the request is too big for the engine")
+		return errors.New("the request is too big for the engine")
 	}
 	// An idle connection may belong to an engine that is gone.
 	for {
@@ -44,22 +59,21 @@ func (e *Engine) Do(ctx context.Context, req *enginepb.Request) (*enginepb.Respo
 		if c == nil {
 			break
 		}
-		if res, err := e.ask(ctx, c, data); err == nil {
-			return res, nil
+		if e.ask(ctx, c, data, res) == nil {
+			return nil
 		}
 	}
 	// The engine may be starting again.
 	for {
 		c, err := (&net.Dialer{}).DialContext(ctx, "unix", e.path)
 		if err == nil {
-			var res *enginepb.Response
-			if res, err = e.ask(ctx, c, data); err == nil {
-				return res, nil
+			if err = e.ask(ctx, c, data, res); err == nil {
+				return nil
 			}
 		}
 		select {
 		case <-ctx.Done():
-			return nil, fmt.Errorf("%w: %v", ErrEngine, err)
+			return fmt.Errorf("%w: %v", ErrEngine, err)
 		case <-time.After(100 * time.Millisecond):
 		}
 	}
@@ -76,8 +90,8 @@ func (e *Engine) take() net.Conn {
 	return c
 }
 
-func (e *Engine) ask(ctx context.Context, c net.Conn, data []byte) (*enginepb.Response, error) {
-	res, err := exchange(ctx, c, data)
+func (e *Engine) ask(ctx context.Context, c net.Conn, data []byte, res proto.Message) error {
+	err := exchange(ctx, c, data, res)
 	e.mu.Lock()
 	keep := err == nil && len(e.idle) < 8
 	if keep {
@@ -87,31 +101,30 @@ func (e *Engine) ask(ctx context.Context, c net.Conn, data []byte) (*enginepb.Re
 	if !keep {
 		_ = c.Close()
 	}
-	return res, err
+	return err
 }
 
-func exchange(ctx context.Context, c net.Conn, data []byte) (*enginepb.Response, error) {
+func exchange(ctx context.Context, c net.Conn, data []byte, res proto.Message) error {
 	deadline, _ := ctx.Deadline() // None: the zero time, no limit.
 	if err := c.SetDeadline(deadline); err != nil {
-		return nil, err
+		return err
 	}
 	if _, err := c.Write(append(binary.BigEndian.AppendUint32(nil, uint32(len(data))), data...)); err != nil {
-		return nil, err
+		return err
 	}
 	var size [4]byte
 	if _, err := io.ReadFull(c, size[:]); err != nil {
-		return nil, err
+		return err
 	}
 	n := binary.BigEndian.Uint32(size[:])
 	if n > maxFrame {
-		return nil, fmt.Errorf("a frame of %d bytes from the engine", n)
+		return fmt.Errorf("a frame of %d bytes from the engine", n)
 	}
 	answer := make([]byte, n)
 	if _, err := io.ReadFull(c, answer); err != nil {
-		return nil, err
+		return err
 	}
-	var res enginepb.Response
-	return &res, proto.Unmarshal(answer, &res)
+	return proto.Unmarshal(answer, res)
 }
 
 // Close drops the idle connections.

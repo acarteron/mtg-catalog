@@ -55,6 +55,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change a password that is known
+         * @description Devices already logged in stay so until their token expires.
+         */
+        post: operations["changePassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace a forgotten password, with a code from the administrator
+         * @description The code comes from the command `api user reset EMAIL`. It works once, for 24 hours.
+         */
+        post: operations["resetPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cards/resolve": {
         parameters: {
             query?: never;
@@ -303,8 +343,11 @@ export interface paths {
         get: operations["listGames"];
         put?: never;
         /**
-         * Create a game and wait for the other player
-         * @description The deck is copied: later changes do not touch the game. A deck with cards that were not released
+         * Create a game and wait for the other players
+         * @description Against the horde, one to three players play together. Alone, the game starts at once. A server
+         *     without the horde answers engine_unavailable.
+         *
+         *     The deck is copied: later changes do not touch the game. A deck with cards that were not released
          *     yet in the rules version is refused with cards_not_allowed. The same request sent again with the
          *     same key creates nothing more.
          */
@@ -325,7 +368,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Take the last seat of a game, which starts it
+         * Take the next seat of a game. The last one starts it
          * @description Joining again a game one is in returns it.
          */
         post: operations["joinGame"];
@@ -365,7 +408,7 @@ export interface paths {
         get: operations["getGame"];
         put?: never;
         post?: never;
-        /** Remove a game nobody joined yet */
+        /** Remove a game that has not started. Only for its creator */
         delete: operations["cancelGame"];
         options?: never;
         head?: never;
@@ -405,7 +448,7 @@ export interface components {
         Error: {
             error: {
                 /** @enum {string} */
-                code: "invalid_request" | "card_not_found" | "internal" | "unauthorized" | "invalid_credentials" | "registration_closed" | "invalid_invite" | "email_taken" | "rate_limited" | "item_not_found" | "variant_exists" | "deck_not_found" | "deck_changed" | "game_not_found" | "game_full" | "cards_not_allowed" | "engine_unavailable";
+                code: "invalid_request" | "card_not_found" | "internal" | "unauthorized" | "invalid_credentials" | "registration_closed" | "invalid_invite" | "invalid_reset_code" | "email_taken" | "rate_limited" | "item_not_found" | "variant_exists" | "deck_not_found" | "deck_changed" | "game_not_found" | "game_full" | "cards_not_allowed" | "engine_unavailable";
                 message: string;
                 /** @description With variant_exists only. */
                 existing_id?: string;
@@ -428,14 +471,16 @@ export interface components {
             /** @description To give to the other player. */
             code: string;
             /** @enum {string} */
-            mode: "sandbox";
+            mode: "sandbox" | "horde";
             rules_profile: string;
             /** @enum {string} */
             status: "waiting" | "active" | "finished";
             /** @description Of the user. */
             seat: number;
-            /** @description Seat of the winner, 0 for none. */
+            /** @description Seat of the winner, 0 for none. Against the horde, any other seat means that the players won together. */
             winner: number;
+            /** @description Users the game waits for. */
+            size: number;
             players: {
                 seat: number;
                 name: string;
@@ -573,6 +618,11 @@ export interface components {
             printed_type_line?: string;
             /** @description Text as written on this printing, when not English. */
             printed_text?: string;
+            /** @description Creatures and vehicles only. Not always a number, such as 1+*. */
+            power?: string;
+            toughness?: string;
+            /** @description Planeswalkers only. */
+            loyalty?: string;
             images: components["schemas"]["Images"] | null;
         };
         Card: {
@@ -595,6 +645,11 @@ export interface components {
             printed_type_line?: string;
             /** @description Text as written on this printing, when not English. */
             printed_text?: string;
+            /** @description Creatures and vehicles only. Not always a number, such as 1+*. */
+            power?: string;
+            toughness?: string;
+            /** @description Planeswalkers only. */
+            loyalty?: string;
             /** @description Null when each face has its own images. */
             images: components["schemas"]["Images"] | null;
             faces: components["schemas"]["Face"][];
@@ -732,6 +787,69 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Error"];
+        };
+    };
+    changePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    email: string;
+                    current_password: string;
+                    new_password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Changed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["Error"];
+        };
+    };
+    resetPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    email: string;
+                    /** @example K7PQ-2MXA-9RTC */
+                    code: string;
+                    new_password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Changed and logged in */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
             500: components["responses"]["Error"];
         };
@@ -1292,10 +1410,17 @@ export interface operations {
                     name: string;
                     deck_id: string;
                     /**
-                     * @description See /api/games/profiles
-                     * @example current
+                     * @description See /api/games/profiles. The latest rules when absent.
+                     * @default current
                      */
-                    rules_profile: string;
+                    rules_profile?: string;
+                    /**
+                     * @default sandbox
+                     * @enum {string}
+                     */
+                    mode?: "sandbox" | "horde";
+                    /** @description Users in the game. Always 2 in a sandbox. Against the horde, 1 when absent. */
+                    players?: number;
                 };
             };
         };
@@ -1313,6 +1438,7 @@ export interface operations {
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
             500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     joinGame: {
@@ -1417,6 +1543,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];

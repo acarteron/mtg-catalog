@@ -1,6 +1,7 @@
 package games
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"time"
@@ -25,11 +26,13 @@ type gameDoc struct {
 	Profile   string        `bson:"rules_profile"`
 	Status    string        `bson:"status"`
 	Life      int           `bson:"life"`
-	Players   []playerDoc   `bson:"players"`
-	Start     []byte        `bson:"start,omitempty"`
-	Winner    int           `bson:"winner,omitempty"`
-	CreatedAt time.Time     `bson:"created_at"`
-	UpdatedAt time.Time     `bson:"updated_at"`
+	// Size is absent from the games made before the horde: two players.
+	Size      int         `bson:"size,omitempty"`
+	Players   []playerDoc `bson:"players"`
+	Start     []byte      `bson:"start,omitempty"`
+	Winner    int         `bson:"winner,omitempty"`
+	CreatedAt time.Time   `bson:"created_at"`
+	UpdatedAt time.Time   `bson:"updated_at"`
 }
 
 type playerDoc struct {
@@ -42,7 +45,7 @@ type playerDoc struct {
 
 func (d gameDoc) game() Game {
 	g := Game{
-		ID: d.ID.Hex(), Code: d.Code, Mode: d.Mode, Profile: d.Profile, Status: d.Status, Life: d.Life, Winner: d.Winner,
+		ID: d.ID.Hex(), Code: d.Code, Mode: d.Mode, Profile: d.Profile, Status: d.Status, Life: d.Life, Size: cmp.Or(d.Size, 2), Winner: d.Winner,
 		CreatedAt: d.CreatedAt.UTC(), UpdatedAt: d.UpdatedAt.UTC(), Start: d.Start,
 	}
 	for _, p := range d.Players {
@@ -54,7 +57,7 @@ func (d gameDoc) game() Game {
 func (s *MongoStore) Create(ctx context.Context, g Game, key string) (Game, error) {
 	doc := gameDoc{
 		ID: bson.NewObjectID(), Code: g.Code, Creator: g.Players[0].UserID, CreateKey: key, Mode: g.Mode, Profile: g.Profile,
-		Status: g.Status, Life: g.Life, Players: []playerDoc{playerDoc(g.Players[0])}, CreatedAt: g.CreatedAt, UpdatedAt: g.UpdatedAt,
+		Status: g.Status, Life: g.Life, Size: g.Size, Players: playerDocs(g.Players), Start: g.Start, CreatedAt: g.CreatedAt, UpdatedAt: g.UpdatedAt,
 	}
 	_, err := s.games.InsertOne(ctx, doc)
 	if mongo.IsDuplicateKeyError(err) {
@@ -65,6 +68,14 @@ func (s *MongoStore) Create(ctx context.Context, g Game, key string) (Game, erro
 		return Game{}, err
 	}
 	return doc.game(), nil
+}
+
+func playerDocs(players []Player) []playerDoc {
+	out := make([]playerDoc, len(players))
+	for i, p := range players {
+		out[i] = playerDoc(p)
+	}
+	return out
 }
 
 func one(r *mongo.SingleResult) (Game, error) {
@@ -96,23 +107,33 @@ func waiting(id string) (bson.D, error) {
 	return bson.D{{Key: "_id", Value: oid}, {Key: "status", Value: Waiting}}, nil
 }
 
-func (s *MongoStore) Begin(ctx context.Context, id string, p Player, start []byte, at time.Time) (Game, error) {
+func (s *MongoStore) Add(ctx context.Context, id string, players []Player, start []byte, at time.Time) (Game, error) {
 	filter, err := waiting(id)
 	if err != nil {
 		return Game{}, err
 	}
+	filter = append(filter, bson.E{Key: "players", Value: bson.D{{Key: "$size", Value: players[0].Seat - 1}}},
+		bson.E{Key: "players.user_id", Value: bson.D{{Key: "$ne", Value: players[0].UserID}}})
+	set := bson.D{{Key: "updated_at", Value: at}}
+	if start != nil {
+		set = append(set, bson.E{Key: "status", Value: Active}, bson.E{Key: "start", Value: start})
+	}
 	g, err := one(s.games.FindOneAndUpdate(ctx, filter, bson.D{
-		{Key: "$push", Value: bson.D{{Key: "players", Value: playerDoc(p)}}},
-		{Key: "$set", Value: bson.D{{Key: "status", Value: Active}, {Key: "start", Value: start}, {Key: "updated_at", Value: at}}},
+		{Key: "$push", Value: bson.D{{Key: "players", Value: bson.D{{Key: "$each", Value: playerDocs(players)}}}}},
+		{Key: "$set", Value: set},
 	}, options.FindOneAndUpdate().SetReturnDocument(options.After)))
 	if !errors.Is(err, ErrNotFound) {
 		return g, err
 	}
 	// Another player was faster, or this one asked twice at the same time.
-	if g, err = s.Get(ctx, id); err == nil && g.SeatOf(p.UserID) == 0 {
+	g, err = s.Get(ctx, id)
+	switch {
+	case err != nil || g.SeatOf(players[0].UserID) != 0:
+		return g, err
+	case g.Status != Waiting:
 		return Game{}, ErrFull
 	}
-	return g, err
+	return g, ErrConflict
 }
 
 func (s *MongoStore) List(ctx context.Context, userID string, limit int) ([]Game, error) {
@@ -168,11 +189,12 @@ type entryDoc struct {
 	Payload     []byte    `bson:"payload"`
 	Digest      string    `bson:"digest"`
 	At          time.Time `bson:"ts"`
+	Memory      []byte    `bson:"memory,omitempty"`
 }
 
 func (s *MongoStore) Append(ctx context.Context, gameID string, e Entry) error {
 	_, err := s.events.InsertOne(ctx, entryDoc{
-		gameID, int64(e.Seq), e.EventID, e.ActorID, e.ClientCmdID, e.Type, e.Command, e.Digest, e.At,
+		gameID, int64(e.Seq), e.EventID, e.ActorID, e.ClientCmdID, e.Type, e.Command, e.Digest, e.At, e.Memory,
 	})
 	if mongo.IsDuplicateKeyError(err) {
 		return ErrConflict
@@ -185,7 +207,7 @@ func (s *MongoStore) After(ctx context.Context, gameID string, seq uint64) ([]En
 	err := s.find(ctx, s.events, bson.D{{Key: "game_id", Value: gameID}, {Key: "seq", Value: bson.D{{Key: "$gt", Value: int64(seq)}}}}, nil, &docs)
 	out := make([]Entry, len(docs))
 	for i, d := range docs {
-		out[i] = Entry{uint64(d.Seq), d.EventID, d.ActorID, d.ClientCmdID, d.Type, d.Payload, d.Digest, d.At.UTC()}
+		out[i] = Entry{uint64(d.Seq), d.EventID, d.ActorID, d.ClientCmdID, d.Type, d.Payload, d.Digest, d.At.UTC(), d.Memory}
 	}
 	return out, err
 }
@@ -218,6 +240,7 @@ type snapshotDoc struct {
 	Seq    int64     `bson:"seq"`
 	State  []byte    `bson:"state"`
 	At     time.Time `bson:"ts"`
+	Memory []byte    `bson:"memory,omitempty"`
 }
 
 func (s *MongoStore) LastSnapshot(ctx context.Context, gameID string) (Snapshot, bool, error) {
@@ -226,12 +249,12 @@ func (s *MongoStore) LastSnapshot(ctx context.Context, gameID string) (Snapshot,
 	if errors.Is(err, mongo.ErrNoDocuments) {
 		return Snapshot{}, false, nil
 	}
-	return Snapshot{uint64(doc.Seq), doc.State}, err == nil, err
+	return Snapshot{uint64(doc.Seq), doc.State, doc.Memory}, err == nil, err
 }
 
 // SaveSnapshot also removes the older ones: the journal keeps the whole story.
 func (s *MongoStore) SaveSnapshot(ctx context.Context, gameID string, snap Snapshot, at time.Time) error {
-	if _, err := s.snapshots.InsertOne(ctx, snapshotDoc{gameID, int64(snap.Seq), snap.State, at}); err != nil {
+	if _, err := s.snapshots.InsertOne(ctx, snapshotDoc{gameID, int64(snap.Seq), snap.State, at, snap.Memory}); err != nil {
 		return err
 	}
 	if _, err := s.snapshots.DeleteMany(ctx, bson.D{{Key: "game_id", Value: gameID}, {Key: "seq", Value: bson.D{{Key: "$lt", Value: int64(snap.Seq)}}}}); err != nil {

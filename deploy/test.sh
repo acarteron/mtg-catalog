@@ -10,7 +10,7 @@ cleanup() {
   # The files belong to the container's root.
   docker exec "$name" sh -c 'rm -rf /backups/* /backups/.partial' >/dev/null 2>&1 || true
   docker rm -f -v "$name" >/dev/null 2>&1 || true
-  docker rm "$name-engine" >/dev/null 2>&1 || true
+  docker rm "$name-engine" "$name-horde" >/dev/null 2>&1 || true
   rm -rf "$backups" "$engine"
 }
 trap cleanup EXIT
@@ -20,6 +20,16 @@ echo "== game engine image"
 docker build -q -t mtg-test-engine ../rules >/dev/null
 docker create --name "$name-engine" mtg-test-engine >/dev/null
 docker cp -q "$name-engine:/engine" "$engine/engine"
+horde=""
+if [ -f ../horde/vendor/config.toml ]; then
+  echo "== horde image"
+  docker build -q -t mtg-test-horde -f ../horde/Dockerfile .. >/dev/null
+  docker create --name "$name-horde" mtg-test-horde >/dev/null
+  docker cp -q "$name-horde:/horde" "$engine/horde"
+  horde="$engine/horde"
+else
+  echo "== horde: SKIPPED, run horde/vendor.sh first"
+fi
 
 # Many databases are created: Mongo opens more files than the usual limit.
 docker run -d --name "$name" --ulimit nofile=64000:64000 -p 127.0.0.1::27017 -e MONGO_URI=mongodb://127.0.0.1:27017 -e MONGO_DB=src \
@@ -34,7 +44,7 @@ done
 port=$(docker port "$name" 27017/tcp | head -n1 | sed 's/.*://')
 
 echo "== go integration tests"
-(cd ../server && MONGO_URI="mongodb://127.0.0.1:$port" ENGINE_BIN="$engine/engine" go test -count=1 -tags=integration ./...)
+(cd ../server && MONGO_URI="mongodb://127.0.0.1:$port" ENGINE_BIN="$engine/engine" HORDE_BIN="$horde" go test -count=1 -tags=integration ./...)
 
 echo "== backup and restore"
 fail() { echo "FAIL: $1" >&2; exit 1; }

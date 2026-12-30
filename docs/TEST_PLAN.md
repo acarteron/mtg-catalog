@@ -73,6 +73,10 @@ Regle: pas de changement de comportement sans test associe (sauf scaffolding pur
 - Dans `rules/`: `cargo test`, `cargo clippy --all-targets -- -D warnings`, `cargo fmt --check`.
 - Couverture des cartes: binaire `coverage` (voir `rules/README.md`), hors CI car il demande le bulk Scryfall.
 
+### Horde (Rust, facultatif)
+- Dans `horde/`: `cargo test`, `cargo clippy --all-targets -- -D warnings`, `cargo fmt --check`. Demande l'acces au depot d'Estran.
+- Avec le serveur: `HORDE_BIN`, sinon ces tests sont sautes et `deploy/test.sh` le dit.
+
 ### Client jeu (Unity)
 - Dans `game/`: `dotnet test Tests/Tests` (logique, sans Unity) et `dotnet build Tests/Table` (les ecrans compilent). Avec `LIVE_URL` et `PASSWORD`, une vraie partie contre un serveur: voir `game/README.md`.
 - Messages partages par Go, Rust et C#: `proto/golden`.
@@ -133,6 +137,7 @@ Import bulk (fixture reduite):
 - Email normalise (trim/lowercase) pour eviter les doublons logiques.
 - Connexion: meme erreur pour un compte inconnu et un mauvais mot de passe.
 - Inscription: refusee si le code d'invitation est faux ou non configure.
+- Mot de passe change avec l'actuel, ou avec un code: refuse si faux, expire, deja utilise ou remplace; meme reponse pour un compte inconnu; un mot de passe refuse n'use pas le code.
 - Commandes `user add` et `user password`: marchent inscriptions fermees, memes regles d'e-mail et de mot de passe, ancien mot de passe refuse apres changement.
 
 ### 5.5 Serveur: collection
@@ -243,6 +248,15 @@ Scryfall simule par `httptest.Server` (pas d'appel reseau reel).
 - Reconnexion sans `last_seq`: reception snapshot complet.
 - Ping/pong/timeout: deconnexion detectee proprement.
 
+### 6.4 bis Horde
+- Rejeu: memes graines et memes actions donnent les memes commandes, les memes explications et la meme memoire, y compris depuis le journal.
+- Regulation: une perte de PV rapide fait baisser la vague, des tours calmes la font monter.
+- Partie complete contre un joueur scripte, avec arret du moteur, de la horde et du serveur au milieu d'un tour.
+- Trois joueurs ensemble: cinq demandes simultanees pour deux places, tous attendus avant chaque suite.
+- Horde arretee: la commande est refusee, rien n'est ecrit, et la meme commande passe au retour.
+- Personne a la table: la horde attend.
+- Cartes de la horde limitees a la version des regles.
+
 ### 6.5 Protobuf / contrats
 - Encodage puis decodage des messages `Command`, `Event`, `Snapshot`, `Ack`, `Error`.
 - Champs obligatoires presents (`game_id`, `player_id`, `seq`, `event_id`, `client_cmd_id`, `ts` selon message).
@@ -320,6 +334,7 @@ Resultat: vues coherentes des deux cotes (information cachee masquee), reprise c
 #### U5 - Deck builder
 - Recherche carte, ajout au deck, changement quantites/board.
 - Affichage stats (mana/types/couleurs/valeur estimee).
+- Carte selectionnee: image, type, cout, texte, force et endurance ou loyaute, edition, dans la langue de la carte.
 
 #### U6 - Table de jeu
 - Deux clients voient les memes actions en temps reel, sauf l'information cachee.
@@ -383,7 +398,7 @@ Ordre d'execution recommande:
 - Phase 5 (scan): prototype OCR sur vraies cartes (des la phase 3), 5.8, 7.2 U4, tests appareil reel.
 - Phase 6 (deck builder): 5.6, 7.1 F5, 7.2 U5.
 - Phase 7 (jeu temps reel): 5.7, 6.4-6.5, 7.1 F6, 7.2 U6.
-- Phase 7b (Horde): rejeu, regulation, partie complete contre un joueur scripte.
+- Phase 7b (Horde): 6.4 bis.
 - Phase 9 (moteur de regles): 5.10 et `docs/ENGINE.md` section 11.
 - Phase 8 (durcissement): non regression complet + smoke deploy + backup/restauration.
 

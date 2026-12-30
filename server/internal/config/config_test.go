@@ -34,12 +34,12 @@ func TestLoad_Defaults(t *testing.T) {
 func TestLoad_ReadsEnvironment(t *testing.T) {
 	c, err := load(map[string]string{
 		"API_ADDR": ":9", "MONGO_URI": "mongodb://m", "MONGO_DB": "d", "JWT_SECRET": secret,
-		"ENGINE_SOCKET": "/s",
+		"ENGINE_SOCKET": "/s", "HORDE_SOCKET": "/h",
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	want := config.Config{Addr: ":9", MongoURI: "mongodb://m", MongoDB: "d", EngineSocket: "/s", JWTSecret: secret, ScryfallAgent: config.DefaultScryfallAgent, CardsSyncDays: 7}
+	want := config.Config{Addr: ":9", MongoURI: "mongodb://m", MongoDB: "d", EngineSocket: "/s", HordeSocket: "/h", JWTSecret: secret, ScryfallAgent: config.DefaultScryfallAgent, CardsSyncDays: 7}
 	if !reflect.DeepEqual(c, want) {
 		t.Fatalf("got %+v want %+v", c, want)
 	}

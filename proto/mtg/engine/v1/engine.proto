@@ -30,6 +30,8 @@ message Setup {
 message Seat {
   string name = 1;
   repeated Pile piles = 2;
+  // See Player.automatic. It has no hand, and never starts.
+  bool automatic = 3;
 }
 
 message Pile {
@@ -44,6 +46,8 @@ message Apply {
   uint32 seat = 2;
   mtg.game.v1.Command command = 3;
   bytes seed = 4;
+  // Seat whose view is wanted in the answer, or 0.
+  uint32 view = 5;
 }
 
 message Views {
@@ -54,11 +58,35 @@ message Response {
   // The new state, opaque to the server. Empty for Views.
   bytes state = 1;
   uint64 seq = 2;
+  // One per seat, in order, or only the one asked for by Apply.
+  repeated mtg.game.v1.View views = 4;
   // One per seat, in order. The server fills in the game, the date and the identifiers.
   repeated mtg.game.v1.Event events = 3;
-  repeated mtg.game.v1.View views = 4;
   bool finished = 5;
   uint32 winner = 6;
   // When set, nothing else is.
   mtg.game.v1.Error error = 7;
+}
+
+// ---- the Horde ----
+//
+// Between the Go server and the program that plays the Horde, on another socket, with the same
+// frames. It keeps nothing either: what it remembers comes back with each question. It is only given
+// what its seat sees.
+
+message Think {
+  uint32 seat = 1;
+  // As the seat sees it, after the event.
+  mtg.game.v1.View view = 2;
+  // What just happened, as the seat sees it. Absent when the question is only what to do now.
+  mtg.game.v1.Event event = 3;
+  bytes memory = 4;
+}
+
+message Thought {
+  bytes memory = 1;
+  // What to do now. Absent: wait for the players.
+  mtg.game.v1.Command command = 2;
+  // When set, nothing else is.
+  string error = 3;
 }

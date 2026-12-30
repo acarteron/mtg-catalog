@@ -6,10 +6,11 @@ import { ActivityIndicator, Pressable, SectionList, View } from 'react-native';
 import { api, type Board, type Card, codeOf } from '@/api/client';
 import { addCopies, boards, type DeckEditor, type Face, faceOf, moveCopies, typeOf, typeOrder } from '@/lib/decks';
 import { useDeck, useRemoveDeck } from '@/lib/queries';
-import { cardName } from '@/lib/rows';
+import { cardImages, cardName } from '@/lib/rows';
 import { useTexts } from '@/lib/settings';
 import { CardText } from '@/ui/card-text';
 import { Curve } from '@/ui/curve';
+import { Faces } from '@/ui/faces';
 import { FindCard, useFinder } from '@/ui/find-card';
 import { Button, CardImage, Choice, Field, Label, Notice, optionsOf, styles, useTheme } from '@/ui/kit';
 
@@ -32,7 +33,7 @@ export default function DeckScreen() {
   );
 }
 
-type Line = { id: string; quantity: number; board: Board; face: Face | null };
+type Line = { id: string; quantity: number; board: Board; face: Face | null; card: Card | null };
 type Section = { key: string; title: string; data: Line[] };
 
 function Editor({ editor }: { editor: DeckEditor }) {
@@ -44,7 +45,8 @@ function Editor({ editor }: { editor: DeckEditor }) {
 
   const faces: Record<string, Face> = { ...fresh };
   for (const e of deck.cards) if (e.card) faces[e.scryfall_id] = faceOf(e.card);
-  const lines: Line[] = content.cards.map((e) => ({ id: e.scryfall_id, quantity: e.quantity, board: e.board, face: faces[e.scryfall_id] ?? null }));
+  const cards = new Map(deck.cards.map((e) => [e.scryfall_id, e.card]));
+  const lines: Line[] = content.cards.map((e) => ({ id: e.scryfall_id, quantity: e.quantity, board: e.board, face: faces[e.scryfall_id] ?? null, card: cards.get(e.scryfall_id) ?? null }));
   lines.sort((a, b) => (a.face?.name ?? '').localeCompare(b.face?.name ?? ''));
   const count = (some: Line[]) => some.reduce((n, l) => n + l.quantity, 0);
 
@@ -211,7 +213,7 @@ function AddPanel({ editor, onNew }: { editor: DeckEditor; onNew: HeaderProps['o
 function CardLine({ line, editor, open, onOpen }: { line: Line; editor: DeckEditor; open: boolean; onOpen: (open: boolean) => void }) {
   const t = useTexts();
   const theme = useTheme();
-  const { id, board, face } = line;
+  const { id, board, face, card } = line;
   const name = face?.name ?? t.withdrawn;
   return (
     <View style={[styles.row, { backgroundColor: theme.surface, borderColor: theme.border, flexWrap: 'wrap' }]}>
@@ -228,7 +230,8 @@ function CardLine({ line, editor, open, onOpen }: { line: Line; editor: DeckEdit
         <Button label="+" name={t.oneMore(name)} kind="plain" onPress={() => editor.edit((c) => addCopies(c, id, board, 1))} />
       </View>
       {open ? (
-        <View style={{ width: '100%' }}>
+        <View style={{ width: '100%', gap: 12 }}>
+          {card ? <Details card={card} /> : null}
           <Choice
             label={t.board}
             value={board}
@@ -240,6 +243,21 @@ function CardLine({ line, editor, open, onOpen }: { line: Line; editor: DeckEdit
           />
         </View>
       ) : null}
+    </View>
+  );
+}
+
+function Details({ card }: { card: Card }) {
+  const t = useTexts();
+  const name = cardName(card);
+  return (
+    <View style={[styles.line, { alignItems: 'flex-start' }]}>
+      <CardImage uri={cardImages(card)?.normal} width={200} name={name} />
+      <View style={{ gap: 8, flexShrink: 1, flexGrow: 1, flexBasis: 240 }}>
+        {card.name !== name ? <Label tone="muted">{card.name}</Label> : null}
+        <Faces card={card} />
+        <Label tone="muted">{t.printing(card.set_name, card.set, card.collector_number)}</Label>
+      </View>
     </View>
   );
 }

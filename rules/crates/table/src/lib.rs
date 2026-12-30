@@ -70,6 +70,7 @@ struct Player {
     mulligans: u32,
     kept: bool,
     conceded: bool,
+    automatic: bool,
     // From the top.
     library: Vec<Id>,
     hand: Vec<Id>,
@@ -176,7 +177,10 @@ impl Table {
         for (seat, s) in (1..).zip(&setup.seats) {
             t.players.push(Player {
                 name: s.name.clone(),
-                life: setup.life,
+                // The life of an automatic player is its library.
+                life: if s.automatic { 0 } else { setup.life },
+                automatic: s.automatic,
+                kept: s.automatic,
                 ..Default::default()
             });
             for pile in &s.piles {
@@ -207,9 +211,14 @@ impl Table {
                 }
             }
         }
-        t.active = 1 + chance.below(t.players.len()) as Seat;
-        for seat in 1..=t.players.len() as Seat {
+        let starters: Vec<Seat> = t.seats().filter(|s| !t.player(*s).automatic).collect();
+        ensure(!starters.is_empty(), "a game needs a player")?;
+        t.active = starters[chance.below(starters.len())];
+        for seat in t.seats() {
             t.shuffle(seat, &mut chance);
+            if t.player(seat).automatic {
+                continue;
+            }
             let hand = t.player(seat).library.len().min(HAND_SIZE);
             t.draw(seat, hand);
         }

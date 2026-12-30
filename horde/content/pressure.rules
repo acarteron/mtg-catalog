@@ -1,0 +1,22 @@
+# When to go easy on the players, and when to push. The name of a directive is its effect, then the
+# reason told to the players (texts in game/Assets/Core/Texts.cs). Its value: creatures per player.
+
+rule losing_fast:
+  when loss above 0.25
+  then set ease-fast-loss to 2
+  because "The players lost a quarter of their life in one turn."
+
+rule nearly_dead:
+  when danger above 0.65
+  then set ease-low-life to 1
+  because "The players have a third of their life left."
+
+rule overwhelmed:
+  when overrun above 0.6
+  then set ease-overrun to 1
+  because "The horde is much stronger on the table."
+
+rule too_quiet:
+  when (loss below 0.05 and danger below 0.5) over the last 2 events
+  then set push-quiet to 1
+  because "Two turns without a scratch."

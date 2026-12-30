@@ -163,7 +163,7 @@ namespace Mtg.Table
                 return;
             }
             var o = M.Find(spot.Id);
-            if (!dragging && o != null && Mine(o) && (at - pressedAt).magnitude > UnityEngine.Screen.height * 0.02f) dragging = true;
+            if (!dragging && o != null && Own(o) && (at - pressedAt).magnitude > UnityEngine.Screen.height * 0.02f) dragging = true;
             if (Input.GetMouseButton(0))
             {
                 if (dragging) visual.Held = board.Under(at) + Vector3.up * 0.6f;
@@ -175,7 +175,8 @@ namespace Mtg.Table
             else Click(spot, o);
         }
 
-        bool Mine(Protocol.Object o) => o.Owner == M.You || o.Controller == M.You;
+        // Only the cards of the reader are dragged: those of the horde have the buttons.
+        bool Own(Protocol.Object o) => o.Owner == M.You || o.Controller == M.You;
 
         bool OnUi(Vector2 at)
         {
@@ -203,6 +204,7 @@ namespace Mtg.Table
             if (spot.Zone == Zone.Library)
             {
                 if (spot.Seat == M.You) LibraryPanel();
+                else if (M.Player(spot.Seat).Automatic) HordePanel(spot.Seat);
                 return;
             }
             if (spot.Zone == Zone.Graveyard || spot.Zone == Zone.Exile)
@@ -219,7 +221,7 @@ namespace Mtg.Table
             }
             var twice = o.Id == lastTouched && Time.unscaledTime - lastTouch < 0.4f;
             (lastTouched, lastTouch) = (o.Id, Time.unscaledTime);
-            if (twice && o.Zone == Zone.Battlefield && Mine(o)) Send(CardActions.Tap(o));
+            if (twice && o.Zone == Zone.Battlefield && M.Mine(o)) Send(CardActions.Tap(o));
             Select(o.Id);
         }
 
@@ -242,7 +244,17 @@ namespace Mtg.Table
                 return;
             }
             Ui.Clear(top, Ui.Button(T["more"], MenuPanel));
-            foreach (var p in M.View.Players.Where(p => p.Seat != M.You)) top.Add(About(p));
+            foreach (var p in M.View.Players.Where(p => p.Seat != M.You))
+            {
+                top.Add(About(p));
+                // Only one side is shown opposite.
+                if (p.Seat != M.Facing)
+                    top.Add(Ui.Button(T["see"].Replace("{name}", p.Name), () =>
+                    {
+                        M.Facing = p.Seat;
+                        Refresh(null);
+                    }));
+            }
             if (!connection.Online) top.Add(Ui.Text(T["offline"]));
             top.Add(Ui.Grow(new VisualElement { pickingMode = PickingMode.Ignore }));
             var turn = M.View.Turn;
@@ -262,7 +274,7 @@ namespace Mtg.Table
             if (M.View.Outcome.Finished)
             {
                 var winner = M.View.Outcome.Winner;
-                bottom.Add(Ui.Text(winner == M.You ? T["won"] : winner == 0 ? T["finished"] : T["lost"].Replace("{name}", M.Player(winner).Name), 24));
+                bottom.Add(Ui.Text(M.Won ? T["won"] : winner == 0 ? T["finished"] : T["lost"].Replace("{name}", M.Player(winner).Name), 24));
                 bottom.Add(Ui.Button(T["leave"], Leave, Ui.Accent));
                 return;
             }
@@ -291,6 +303,8 @@ namespace Mtg.Table
             bottom.Add(Ui.Grow(new VisualElement { pickingMode = PickingMode.Ignore }));
             bottom.Add(Ui.Button(T["draw"], () => Send(new Command { Draw = new Draw { Count = 1 } })));
             bottom.Add(Ui.Button(T["untap_all"], () => Send(new Command { UntapAll = new UntapAll() })));
+            var damage = M.View.Turn.Phase == Phase.Damage ? M.Damage : 0;
+            if (damage > 0) bottom.Add(Ui.Button(T["take_damage"].Replace("{n}", damage.ToString()), () => Life(-damage), Ui.Danger));
             bottom.Add(Ui.Button(T["pass"], () => Send(new Command { Pass = new Pass() }), M.MyTurn ? Ui.Raised : Ui.Accent));
             if (M.MyTurn) bottom.Add(Ui.Button(T["end_turn"], () => Send(new Command { EndTurn = new EndTurn() }), Ui.Accent));
         }
@@ -316,7 +330,7 @@ namespace Mtg.Table
             var o = M.Find(selected);
             foreach (var a in CardActions.For(M, selected))
                 list.Add(Ui.Button(T[a.Key].Replace("{card}", M.Find(a.Target)?.Card?.Name ?? T["a_card"]), () => Send(a.Command)));
-            if (o != null && o.Zone == Zone.Battlefield && Mine(o))
+            if (o != null && o.Zone == Zone.Battlefield && M.Mine(o))
                 list.Add(Ui.Button(T["attach"], () =>
                 {
                     attaching = o.Id;
@@ -329,6 +343,8 @@ namespace Mtg.Table
         {
             var poison = p.Counters.TryGetValue("poison", out var n) ? $"  {T["poison"]} {n}" : "";
             var away = connection.Connected.Contains(p.Seat) ? "" : $" ({T["away"]})";
+            // The life of the horde is its library.
+            if (p.Automatic) return Ui.Text($"{p.Name}{away}\n{T["library"]} {M.Zone(p.Seat, Zone.Library).Count}", 16);
             return Ui.Text($"{p.Name}{away}: {p.Life}{poison}\n{T["hand"]} {M.Zone(p.Seat, Zone.Hand).Count}, {T["library"]} {M.Zone(p.Seat, Zone.Library).Count}", 16);
         }
 
@@ -408,10 +424,14 @@ namespace Mtg.Table
             page.Add(Ui.Row(
                 Do("draw", new Command { Draw = new Draw { Count = 1 } }), Do("shuffle", new Command { Shuffle = new Shuffle() }),
                 Do("look", new Command { Look = new Look { Count = 1 } }, "1"), Do("look", new Command { Look = new Look { Count = 3 } }, "3"),
-                Do("look_all", new Command { Look = new Look() }), Do("mill", new Command { MoveTop = new MoveTop { Count = 1, To = Zone.Graveyard } }),
+                Do("look_all", new Command { Look = new Look() }), Do("mill", new Command { MoveTop = new MoveTop { Count = 1, To = Zone.Graveyard } }, "1"),
                 Do("hide", new Command { Conceal = new Conceal() })));
             ShowCards(page, M.Zone(M.You, Zone.Library).Ids.Where(id => id != 0));
         });
+
+        /// Damage dealt to the horde takes cards from its library. It counts its combat itself.
+        void HordePanel(uint seat) => Open(() => Page(M.Player(seat).Name).Add(Ui.Row(new uint[] { 1, 2, 3, 5 }.Select(n => (VisualElement)Ui.Button(
+            T["mill"].Replace("{n}", n.ToString()), () => Send(new Command { MoveTop = new MoveTop { Count = n, To = Zone.Graveyard, Seat = seat } }))).ToArray())));
 
         void MenuPanel()
         {

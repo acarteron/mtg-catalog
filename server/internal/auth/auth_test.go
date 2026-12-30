@@ -41,7 +41,32 @@ func (m memory) SetPassword(_ context.Context, email, hash string) error {
 	}
 	u.PasswordHash = hash
 	m[email] = u
+	delete(resets, email)
 	return nil
+}
+
+// resets holds the codes of the memory store: hash, then end.
+var resets = map[string]struct {
+	hash string
+	ends time.Time
+}{}
+
+func (m memory) SetReset(_ context.Context, email, code string, ends time.Time) error {
+	if _, ok := m[email]; !ok {
+		return auth.ErrUserNotFound
+	}
+	resets[email] = struct {
+		hash string
+		ends time.Time
+	}{code, ends}
+	return nil
+}
+func (m memory) UseReset(ctx context.Context, email, code, hash string, now time.Time) (auth.User, error) {
+	r, ok := resets[email]
+	if !ok || r.hash != code || !now.Before(r.ends) {
+		return auth.User{}, auth.ErrResetCode
+	}
+	return m[email], m.SetPassword(ctx, email, hash)
 }
 
 var start = time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
@@ -214,6 +239,79 @@ func TestSetPassword(t *testing.T) {
 		t.Errorf("old password: got %v", err)
 	}
 	if _, err := s.Login(ctx, "ana@example.com", "another password"); err != nil {
+		t.Errorf("new password: %v", err)
+	}
+}
+
+func TestChangePassword(t *testing.T) {
+	now, m := start, memory{}
+	s, ctx := service(m, &now), context.Background()
+	if _, err := s.Create(ctx, "ana@example.com", password); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		email, current, next string
+		want                 error
+	}{
+		{"ana@example.com", "wrong password", "another password", auth.ErrCredentials},
+		{"nobody@example.com", password, "another password", auth.ErrCredentials},
+		{"ana@example.com", password, "too short", auth.ErrInvalid},
+		{" ANA@example.com", password, "another password", nil},
+		{"ana@example.com", password, "a third password", auth.ErrCredentials},
+	} {
+		if err := s.ChangePassword(ctx, tc.email, tc.current, tc.next); !errors.Is(err, tc.want) {
+			t.Errorf("%+v: got %v", tc, err)
+		}
+	}
+	if _, err := s.Login(ctx, "ana@example.com", "another password"); err != nil {
+		t.Errorf("new password: %v", err)
+	}
+}
+
+func TestReset(t *testing.T) {
+	now, m := start, memory{}
+	s, ctx := service(m, &now), context.Background()
+	if _, err := s.Create(ctx, "ana@example.com", password); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ResetCode(ctx, "nobody@example.com"); !errors.Is(err, auth.ErrUserNotFound) {
+		t.Errorf("unknown: %v", err)
+	}
+	old, err := s.ResetCode(ctx, "ana@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, err := s.ResetCode(ctx, " ANA@example.com")
+	if err != nil || code == old || strings.Contains(resets["ana@example.com"].hash, code) {
+		t.Fatalf("code %q after %q, %v", code, old, err)
+	}
+	next := "another password"
+	for _, in := range [][2]string{{"ana@example.com", old}, {"ana@example.com", ""}, {"nobody@example.com", code}} {
+		if _, err := s.Reset(ctx, in[0], in[1], next); !errors.Is(err, auth.ErrResetCode) {
+			t.Errorf("%q: %v", in, err)
+		}
+	}
+	// A password that is refused does not use up the code.
+	if _, err := s.Reset(ctx, "ana@example.com", code, "too short"); !errors.Is(err, auth.ErrInvalid) {
+		t.Errorf("short: %v", err)
+	}
+	now = start.Add(auth.ResetLife)
+	if _, err := s.Reset(ctx, "ana@example.com", code, next); !errors.Is(err, auth.ErrResetCode) {
+		t.Errorf("too late: %v", err)
+	}
+	now = now.Add(-time.Second)
+	// Typed by hand: neither the case nor the dashes matter.
+	in, err := s.Reset(ctx, "Ana@example.com ", " "+strings.ToLower(strings.ReplaceAll(code, "-", " ")), next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if id, err := s.UserID(in.Token); err != nil || id != "id-ana@example.com" {
+		t.Errorf("not logged in: %q, %v", id, err)
+	}
+	if _, err := s.Reset(ctx, "ana@example.com", code, "a third password"); !errors.Is(err, auth.ErrResetCode) {
+		t.Errorf("twice: %v", err)
+	}
+	if _, err := s.Login(ctx, "ana@example.com", next); err != nil {
 		t.Errorf("new password: %v", err)
 	}
 }

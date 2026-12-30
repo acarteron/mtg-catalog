@@ -28,6 +28,7 @@ services:
       CARDS_SYNC_DAYS: ${CARDS_SYNC_DAYS:-7}
       SCRYFALL_USER_AGENT: "${SCRYFALL_USER_AGENT:-}"
       ENGINE_SOCKET: /run/engine/engine.sock
+      HORDE_SOCKET: /run/engine/horde.sock
     volumes:
       - engine_socket:/run/engine
     # Not the engine: without it, only the games stop.
@@ -55,6 +56,25 @@ services:
       - engine_socket:/run/engine
     healthcheck:
       test: ["CMD", "/engine", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  # Plays the horde, on another socket. Optional: it needs COMPOSE_PROFILES=horde, and horde/vendor.sh
+  # run before the build.
+  horde:
+    build:
+      context: ..
+      dockerfile: horde/Dockerfile
+    profiles: [horde]
+    restart: unless-stopped
+    init: true
+    network_mode: none
+    volumes:
+      - engine_socket:/run/engine
+    healthcheck:
+      test: ["CMD", "/horde", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5

@@ -40,6 +40,11 @@ check() {
 check "api" http://127.0.0.1:8080/healthz
 $DC exec -T engine /engine ping
 echo "engine: ok"
+# Only with COMPOSE_PROFILES=horde.
+if $DC config --services | grep -qx horde; then
+  $DC exec -T horde /horde ping
+  echo "horde: ok"
+fi
 if [ -z "${SITE_ADDRESS:-}" ] && { [ ! -f .env ] || grep -qx 'SITE_ADDRESS=localhost' .env; }; then
   # -k: Caddy signs localhost with its own authority.
   check "caddy (https)" -k https://localhost/healthz

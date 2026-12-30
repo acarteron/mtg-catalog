@@ -154,6 +154,14 @@ describe('rows', () => {
     const face = { name: 'A', type_line: 'Creature', printed_type_line: 'Créature', mana_cost: '', oracle_text: 'Flying', printed_text: 'Vol', images: null };
     expect(cardText(card({ faces: [face] }))).toEqual([{ type: 'Créature', mana: '', text: 'Vol' }]);
   });
+  test('power, toughness and loyalty come with the text, and the name of each of several faces', () => {
+    const front = { name: 'A', printed_name: 'Un', type_line: 'Creature', mana_cost: '{G}', oracle_text: '', power: '0', toughness: '1+*', images: null };
+    const back = { name: 'B', type_line: 'Planeswalker', mana_cost: '', oracle_text: '', loyalty: '3', images: null };
+    expect(cardText(card({ faces: [front, back] }))).toEqual([
+      { name: 'Un', type: 'Creature', mana: '{G}', text: '', power: '0', toughness: '1+*' },
+      { name: 'B', type: 'Planeswalker', mana: '', text: '', loyalty: '3' },
+    ]);
+  });
   test('line breaks missing at Scryfall are put back when the English text confirms them', () => {
     const text = (oracle_text: string, printed_text: string) => cardText(card({ oracle_text, printed_text }))[0].text;
     expect(text('Enchant land\nEnchanted land has "{T}: X."', 'Enchanter : terrainLe terrain enchanté a « {T} : X. »'))

@@ -12,7 +12,7 @@ import (
 type Games interface {
 	List(ctx context.Context, userID string) ([]games.Game, error)
 	Get(ctx context.Context, userID, id string) (games.Game, error)
-	Create(ctx context.Context, userID, key, name, deckID, profile string) (games.Game, error)
+	Create(ctx context.Context, userID, key string, n games.New) (games.Game, error)
 	Join(ctx context.Context, userID, code, name, deckID string) (games.Game, error)
 	Cancel(ctx context.Context, userID, id string) error
 	// Connect opens the WebSocket of a player and serves it until it ends.
@@ -27,6 +27,7 @@ type gameJSON struct {
 	Status    string           `json:"status"`
 	Seat      int              `json:"seat"`
 	Winner    int              `json:"winner"`
+	Size      int              `json:"size"`
 	Players   []gamePlayerJSON `json:"players"`
 	CreatedAt time.Time        `json:"created_at"`
 	UpdatedAt time.Time        `json:"updated_at"`
@@ -40,7 +41,7 @@ type gamePlayerJSON struct {
 // toGame leaves out the decks: the players discover them by playing.
 func toGame(g games.Game, userID string) gameJSON {
 	out := gameJSON{
-		ID: g.ID, Code: g.Code, Mode: g.Mode, Profile: g.Profile, Status: g.Status, Seat: g.SeatOf(userID), Winner: g.Winner,
+		ID: g.ID, Code: g.Code, Mode: g.Mode, Profile: g.Profile, Status: g.Status, Seat: g.SeatOf(userID), Winner: g.Winner, Size: g.Size,
 		CreatedAt: g.CreatedAt, UpdatedAt: g.UpdatedAt,
 	}
 	for _, p := range g.Players {
@@ -83,12 +84,14 @@ func createGame(d Games) userHandler {
 			Name    string `json:"name"`
 			DeckID  string `json:"deck_id"`
 			Profile string `json:"rules_profile"`
+			Mode    string `json:"mode"`
+			Players int    `json:"players"`
 		}
 		if !decode(w, r, &in) {
 			return
 		}
 		answerGame(w, r, userID, func(ctx context.Context) (games.Game, error) {
-			return d.Create(ctx, userID, r.Header.Get("Idempotency-Key"), in.Name, in.DeckID, in.Profile)
+			return d.Create(ctx, userID, r.Header.Get("Idempotency-Key"), games.New{Name: in.Name, DeckID: in.DeckID, Profile: in.Profile, Mode: in.Mode, Players: in.Players})
 		})
 	}
 }

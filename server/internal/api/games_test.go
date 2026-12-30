@@ -20,7 +20,7 @@ type fakeGames struct {
 func (f *fakeGames) game() (games.Game, error) {
 	at := time.Unix(1_700_000_000, 0).UTC()
 	return games.Game{
-		ID: "g1", Code: "ABCDEF", Mode: "sandbox", Profile: "9ed", Status: games.Active, CreatedAt: at, UpdatedAt: at, Start: []byte("secret"),
+		ID: "g1", Code: "ABCDEF", Mode: "sandbox", Profile: "9ed", Status: games.Active, Size: 2, CreatedAt: at, UpdatedAt: at, Start: []byte("secret"),
 		Players: []games.Player{{UserID: "u1", Name: "Ann", Seat: 1, DeckName: "secret"}, {UserID: "u2", Name: "Bob", Seat: 2, DeckName: "secret"}},
 	}, f.err
 }
@@ -29,8 +29,8 @@ func (f *fakeGames) List(context.Context, string) ([]games.Game, error) {
 	return []games.Game{g}, err
 }
 func (f *fakeGames) Get(context.Context, string, string) (games.Game, error) { return f.game() }
-func (f *fakeGames) Create(_ context.Context, user, key, name, deck, profile string) (games.Game, error) {
-	f.given = fmt.Sprint(user, key, name, deck, profile)
+func (f *fakeGames) Create(_ context.Context, user, key string, n games.New) (games.Game, error) {
+	f.given = fmt.Sprint(user, key, n)
 	return f.game()
 }
 func (f *fakeGames) Join(_ context.Context, user, code, name, deck string) (games.Game, error) {
@@ -50,7 +50,8 @@ func TestGames_FollowTheContract(t *testing.T) {
 	}{
 		{"GET", "/api/games", "", 200, ""},
 		{"GET", "/api/games/g1", "", 200, ""},
-		{"POST", "/api/games", `{"name":"Ann","deck_id":"d1","rules_profile":"9ed"}`, 200, "u1test-key-1Annd19ed"},
+		{"POST", "/api/games", `{"name":"Ann","deck_id":"d1","rules_profile":"9ed"}`, 200, "u1test-key-1{Ann d1 9ed  0}"},
+		{"POST", "/api/games", `{"name":"Ann","deck_id":"d1","rules_profile":"9ed","mode":"horde","players":2}`, 200, "u1test-key-1{Ann d1 9ed horde 2}"},
 		{"POST", "/api/games/join", `{"code":"ABCDEF","name":"Ann","deck_id":"d1"}`, 200, "u1ABCDEFAnnd1"},
 		{"DELETE", "/api/games/g1", "", 204, ""},
 	} {

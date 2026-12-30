@@ -35,9 +35,16 @@ namespace Mtg.Core
                 .Replace("{turn}", m.View.Turn.Number.ToString())
                 .Replace("{cards}", known.Count == 0 ? this["nothing"] : string.Join(", ", known))
                 .Replace("{seat}", h.Seat == 0 ? "" : "\u0002")
-                .Replace("{text}", h.Text)
+                .Replace("{text}", h.Kind == Happened.Types.Kind.Announce ? Horde(h.Text) : h.Text)
                 .Replace("\u0002", h.Seat == 0 ? "" : m.Player(h.Seat).Name)
                 .Replace("\u0001", m.Player(e.Actor).Name);
+        }
+
+        /// The words of the horde: what it does, then why. "ease fast-loss low-life"
+        string Horde(string words)
+        {
+            var all = words.Split(' ').Select(w => this["horde_" + w]).ToList();
+            return all.Count == 1 ? all[0] : $"{all[0]} ({string.Join(", ", all.Skip(1))})";
         }
 
         static string Name(GameModel m, uint id)
@@ -53,7 +60,7 @@ namespace Mtg.Core
             ["demo"] = "Test de fluidité (100 cartes)", ["language"] = "English",
             ["your_name"] = "Ton nom à la table", ["games"] = "Parties", ["decks"] = "Decks", ["deck"] = "Deck", ["rules"] = "Version des règles",
             ["create"] = "Créer une partie", ["join"] = "Rejoindre", ["code"] = "Code de la partie", ["open"] = "Ouvrir", ["cancel"] = "Annuler", ["back"] = "Retour",
-            ["waiting"] = "En attente d'un joueur : donne-lui le code {code}", ["active"] = "En cours", ["finished"] = "Terminée",
+            ["waiting"] = "Joueurs attendus : {n}. Donne-leur le code {code}", ["active"] = "En cours", ["finished"] = "Terminée",
             ["no_deck"] = "Il te faut d'abord un deck.", ["no_games"] = "Aucune partie.", ["refresh"] = "Actualiser", ["loading"] = "Chargement...",
             ["new_deck"] = "Nouveau deck", ["save"] = "Enregistrer", ["saved"] = "Enregistré", ["search_card"] = "Chercher une carte à ajouter", ["import"] = "Importer une liste",
             ["import_hint"] = "Colle ici une liste, une carte par ligne : 4 Lightning Bolt", ["unknown_lines"] = "Lignes non reconnues :", ["deck_name"] = "Nom du deck", ["format"] = "Format",
@@ -62,7 +69,7 @@ namespace Mtg.Core
             ["to_land"] = "terrains", ["withdrawn"] = "Carte retirée du catalogue",
             ["connecting"] = "Connexion...", ["offline"] = "Connexion perdue, nouvel essai...", ["away"] = "absent", ["life"] = "Points de vie", ["hand"] = "main", ["library"] = "bibliothèque",
             ["turn"] = "Tour {turn}, à {name}", ["end_turn"] = "Fin du tour", ["pass"] = "Passer", ["untap_all"] = "Tout dégager", ["draw"] = "Piocher", ["shuffle"] = "Mélanger",
-            ["look"] = "Regarder {n}", ["look_all"] = "Chercher", ["mill"] = "Meuler 1", ["hide"] = "Ranger", ["random_discard"] = "Défausser au hasard", ["roll"] = "Dé à {n} faces",
+            ["look"] = "Regarder {n}", ["look_all"] = "Chercher", ["mill"] = "Meuler {n}", ["hide"] = "Ranger", ["random_discard"] = "Défausser au hasard", ["roll"] = "Dé à {n} faces",
             ["coin"] = "Pièce", ["token"] = "Jeton", ["token_name"] = "Nom du jeton", ["token_type"] = "Type", ["token_size"] = "Force/Endurance", ["concede"] = "Abandonner",
             ["concede_sure"] = "Abandonner la partie ?", ["yes"] = "Oui", ["no"] = "Non", ["leave"] = "Quitter la table", ["chat"] = "Message", ["send"] = "Envoyer", ["more"] = "Plus",
             ["keep"] = "Garder", ["mulligan"] = "Mulligan", ["bottom_cards"] = "Touche {n} carte(s) à mettre sous la bibliothèque", ["attach"] = "Attacher à...", ["pick_target"] = "Touche la carte visée",
@@ -80,10 +87,13 @@ namespace Mtg.Core
             ["event_Token"] = "{name} crée {cards}", ["event_Control"] = "{name} donne {cards} à {seat}", ["event_Look"] = "{name} regarde sa bibliothèque ({n})", ["event_Reveal"] = "{name} montre {cards}", ["event_Conceal"] = "{name} range ses cartes",
             ["event_DiscardRandom"] = "{name} se défausse au hasard de {cards}", ["event_Mulligan"] = "{name} prend un mulligan", ["event_Keep"] = "{name} garde sa main", ["event_Roll"] = "{name} lance (1 à {sides}) : {rolls}", ["event_Chat"] = "{name} : {text}",
             ["event_Phase"] = "{name} : {phase}", ["event_EndTurn"] = "{name} finit son tour ; tour {turn}", ["event_Pass"] = "{name} passe", ["event_Attackers"] = "{name} attaque : {cards}", ["event_Blockers"] = "{name} bloque : {cards}",
-            ["event_Damage"] = "{name} : blessures {n} sur {cards}", ["event_Concede"] = "{name} abandonne",
+            ["event_Damage"] = "{name} : blessures {n} sur {cards}", ["event_Concede"] = "{name} abandonne", ["event_Announce"] = "{name} : {text}",
+            ["mode"] = "Partie", ["mode_sandbox"] = "À deux, l'un contre l'autre", ["mode_horde"] = "Contre la Horde, {n} joueur(s)", ["take_damage"] = "Subir {n}", ["see"] = "Voir {name}",
+            ["horde_wait"] = "te laisse le temps de t'installer", ["horde_steady"] = "avance", ["horde_ease"] = "ralentit", ["horde_push"] = "accélère",
+            ["horde_fast-loss"] = "vous perdez vos points de vie très vite", ["horde_low-life"] = "il vous reste peu de points de vie", ["horde_overrun"] = "elle est déjà bien plus forte", ["horde_quiet"] = "tout est trop calme",
             ["refused_Malformed"] = "Le serveur n'a pas compris. L'application est peut-être trop ancienne.", ["refused_UnknownObject"] = "Cette carte n'est plus là.", ["refused_NotYours"] = "Cette carte n'est pas à toi.", ["refused_Illegal"] = "Ce n'est pas possible maintenant.", ["refused_GameOver"] = "La partie est finie.", ["refused_Unavailable"] = "Le serveur est occupé : recommence.",
             ["error_unreachable"] = "Le serveur ne répond pas. Vérifie son adresse et ta connexion.", ["error_invalid_request"] = "La demande n'est pas valide.", ["error_card_not_found"] = "Carte introuvable.", ["error_internal"] = "Le serveur a eu un problème.", ["error_unauthorized"] = "Reconnecte-toi.", ["error_invalid_credentials"] = "Adresse mail ou mot de passe incorrect.",
-            ["error_registration_closed"] = "Les inscriptions sont fermées.", ["error_invalid_invite"] = "Code d'invitation incorrect.", ["error_email_taken"] = "Cette adresse a déjà un compte.", ["error_rate_limited"] = "Trop d'essais : attends un peu.", ["error_item_not_found"] = "Cette ligne n'existe plus.", ["error_variant_exists"] = "Cette ligne existe déjà.",
+            ["error_registration_closed"] = "Les inscriptions sont fermées.", ["error_invalid_invite"] = "Code d'invitation incorrect.", ["error_invalid_reset_code"] = "Code incorrect ou expiré.", ["error_email_taken"] = "Cette adresse a déjà un compte.", ["error_rate_limited"] = "Trop d'essais : attends un peu.", ["error_item_not_found"] = "Cette ligne n'existe plus.", ["error_variant_exists"] = "Cette ligne existe déjà.",
             ["error_deck_not_found"] = "Ce deck n'existe plus.", ["error_deck_changed"] = "Ce deck a été modifié ailleurs : rouvre-le avant de le changer.", ["error_game_not_found"] = "Cette partie n'existe pas ou plus. Vérifie le code.", ["error_game_full"] = "Cette partie a déjà tous ses joueurs.", ["error_cards_not_allowed"] = "Ces cartes n'existaient pas encore dans cette version des règles :", ["error_engine_unavailable"] = "Le moteur de jeu ne répond pas. Réessaie dans un instant.",
             ["note_no_stack"] = "Pas de pile : les éphémères et interruptions ont leur propre ordre.", ["note_damage_on_stack"] = "Les blessures de combat utilisent la pile.", ["note_mana_burn"] = "Le mana non dépensé blesse à la fin de chaque phase.", ["note_legend_first"] = "Seule la première légende d'un nom reste en jeu.", ["note_legend_all"] = "Deux légendes de même nom sont toutes deux détruites.", ["note_damage_order"] = "L'attaquant ordonne les bloqueurs avant de répartir les blessures.",
             ["mulligan_london"] = "Mulligan : sept cartes, puis une dessous par mulligan pris.", ["mulligan_vancouver"] = "Mulligan : une carte de moins, puis regard sur la première carte.", ["mulligan_paris"] = "Mulligan : une carte de moins à chaque fois.", ["mulligan_first"] = "Mulligan : une seule fois, sans terrain ou avec sept terrains.",
@@ -98,7 +108,7 @@ namespace Mtg.Core
             ["demo"] = "Smoothness test (100 cards)", ["language"] = "Français",
             ["your_name"] = "Your name at the table", ["games"] = "Games", ["decks"] = "Decks", ["deck"] = "Deck", ["rules"] = "Rules version",
             ["create"] = "Create a game", ["join"] = "Join", ["code"] = "Code of the game", ["open"] = "Open", ["cancel"] = "Cancel", ["back"] = "Back",
-            ["waiting"] = "Waiting for a player: give them the code {code}", ["active"] = "Under way", ["finished"] = "Finished",
+            ["waiting"] = "Players awaited: {n}. Give them the code {code}", ["active"] = "Under way", ["finished"] = "Finished",
             ["no_deck"] = "You need a deck first.", ["no_games"] = "No games.", ["refresh"] = "Refresh", ["loading"] = "Loading...",
             ["new_deck"] = "New deck", ["save"] = "Save", ["saved"] = "Saved", ["search_card"] = "Find a card to add", ["import"] = "Import a list",
             ["import_hint"] = "Paste a list here, one card per line: 4 Lightning Bolt", ["unknown_lines"] = "Lines not recognized:", ["deck_name"] = "Name of the deck", ["format"] = "Format",
@@ -107,7 +117,7 @@ namespace Mtg.Core
             ["to_land"] = "lands", ["withdrawn"] = "Card withdrawn from the catalogue",
             ["connecting"] = "Connecting...", ["offline"] = "Connection lost, trying again...", ["away"] = "away", ["life"] = "Life", ["hand"] = "hand", ["library"] = "library",
             ["turn"] = "Turn {turn}, {name}", ["end_turn"] = "End turn", ["pass"] = "Pass", ["untap_all"] = "Untap all", ["draw"] = "Draw", ["shuffle"] = "Shuffle",
-            ["look"] = "Look at {n}", ["look_all"] = "Search", ["mill"] = "Mill 1", ["hide"] = "Put away", ["random_discard"] = "Discard at random", ["roll"] = "{n}-sided die",
+            ["look"] = "Look at {n}", ["look_all"] = "Search", ["mill"] = "Mill {n}", ["hide"] = "Put away", ["random_discard"] = "Discard at random", ["roll"] = "{n}-sided die",
             ["coin"] = "Coin", ["token"] = "Token", ["token_name"] = "Name of the token", ["token_type"] = "Type", ["token_size"] = "Power/Toughness", ["concede"] = "Concede",
             ["concede_sure"] = "Concede the game?", ["yes"] = "Yes", ["no"] = "No", ["leave"] = "Leave the table", ["chat"] = "Message", ["send"] = "Send", ["more"] = "More",
             ["keep"] = "Keep", ["mulligan"] = "Mulligan", ["bottom_cards"] = "Touch {n} card(s) to put under the library", ["attach"] = "Attach to...", ["pick_target"] = "Touch the target card",
@@ -125,10 +135,13 @@ namespace Mtg.Core
             ["event_Token"] = "{name} creates {cards}", ["event_Control"] = "{name} gives {cards} to {seat}", ["event_Look"] = "{name} looks at their library ({n})", ["event_Reveal"] = "{name} reveals {cards}", ["event_Conceal"] = "{name} puts their cards away",
             ["event_DiscardRandom"] = "{name} discards {cards} at random", ["event_Mulligan"] = "{name} takes a mulligan", ["event_Keep"] = "{name} keeps their hand", ["event_Roll"] = "{name} rolls (1 to {sides}): {rolls}", ["event_Chat"] = "{name}: {text}",
             ["event_Phase"] = "{name}: {phase}", ["event_EndTurn"] = "{name} ends their turn; turn {turn}", ["event_Pass"] = "{name} passes", ["event_Attackers"] = "{name} attacks: {cards}", ["event_Blockers"] = "{name} blocks: {cards}",
-            ["event_Damage"] = "{name}: damage {n} on {cards}", ["event_Concede"] = "{name} concedes",
+            ["event_Damage"] = "{name}: damage {n} on {cards}", ["event_Concede"] = "{name} concedes", ["event_Announce"] = "{name}: {text}",
+            ["mode"] = "Game", ["mode_sandbox"] = "Two players, against each other", ["mode_horde"] = "Against the Horde, {n} player(s)", ["take_damage"] = "Take {n}", ["see"] = "See {name}",
+            ["horde_wait"] = "leaves you time to settle", ["horde_steady"] = "moves forward", ["horde_ease"] = "slows down", ["horde_push"] = "speeds up",
+            ["horde_fast-loss"] = "you are losing life very fast", ["horde_low-life"] = "you have little life left", ["horde_overrun"] = "it is already much stronger", ["horde_quiet"] = "everything is too quiet",
             ["refused_Malformed"] = "The server did not understand. The app may be too old.", ["refused_UnknownObject"] = "This card is no longer there.", ["refused_NotYours"] = "This card is not yours.", ["refused_Illegal"] = "This is not possible now.", ["refused_GameOver"] = "The game is over.", ["refused_Unavailable"] = "The server is busy: do it again.",
             ["error_unreachable"] = "The server does not answer. Check its address and your connection.", ["error_invalid_request"] = "The request is not valid.", ["error_card_not_found"] = "Card not found.", ["error_internal"] = "The server had a problem.", ["error_unauthorized"] = "Log in again.", ["error_invalid_credentials"] = "Wrong email or password.",
-            ["error_registration_closed"] = "Registration is closed.", ["error_invalid_invite"] = "Wrong invitation code.", ["error_email_taken"] = "This address already has an account.", ["error_rate_limited"] = "Too many tries: wait a little.", ["error_item_not_found"] = "This line no longer exists.", ["error_variant_exists"] = "This line already exists.",
+            ["error_registration_closed"] = "Registration is closed.", ["error_invalid_invite"] = "Wrong invitation code.", ["error_invalid_reset_code"] = "Wrong or expired code.", ["error_email_taken"] = "This address already has an account.", ["error_rate_limited"] = "Too many tries: wait a little.", ["error_item_not_found"] = "This line no longer exists.", ["error_variant_exists"] = "This line already exists.",
             ["error_deck_not_found"] = "This deck no longer exists.", ["error_deck_changed"] = "This deck was changed elsewhere: open it again before changing it.", ["error_game_not_found"] = "This game does not exist, or no longer does. Check the code.", ["error_game_full"] = "This game already has all its players.", ["error_cards_not_allowed"] = "These cards did not exist yet in this version of the rules:", ["error_engine_unavailable"] = "The game engine does not answer. Try again in a moment.",
             ["note_no_stack"] = "No stack: instants and interrupts have their own order.", ["note_damage_on_stack"] = "Combat damage uses the stack.", ["note_mana_burn"] = "Unspent mana hurts at the end of each phase.", ["note_legend_first"] = "Only the first legend of a name stays in play.", ["note_legend_all"] = "Two legends of the same name are both destroyed.", ["note_damage_order"] = "The attacker orders the blockers before sharing out the damage.",
             ["mulligan_london"] = "Mulligan: seven cards, then one under the library per mulligan taken.", ["mulligan_vancouver"] = "Mulligan: one card less, then a look at the top card.", ["mulligan_paris"] = "Mulligan: one card less each time.", ["mulligan_first"] = "Mulligan: only once, with no land or seven lands.",

@@ -19,6 +19,7 @@ import (
 type accounts interface {
 	Create(ctx context.Context, email, password string) (auth.User, error)
 	SetPassword(ctx context.Context, email, password string) error
+	ResetCode(ctx context.Context, email string) (string, error)
 }
 
 // user manages accounts from the server itself: whoever can run it needs no invite code.
@@ -45,6 +46,15 @@ func user(action, email string) func(context.Context) error {
 }
 
 func manageUser(ctx context.Context, a accounts, action, email string, ask func() (string, error), out io.Writer) error {
+	if action == "reset" {
+		code, err := a.ResetCode(ctx, email)
+		if err != nil {
+			return err
+		}
+		_, err = fmt.Fprintf(out, "code for %s: %s\nIt works once, for %d hours, in \"Forgotten password\" on the login screen.\n",
+			email, code, int(auth.ResetLife.Hours()))
+		return err
+	}
 	password, err := ask()
 	if err != nil {
 		return err

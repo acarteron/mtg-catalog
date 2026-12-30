@@ -36,6 +36,7 @@ fn setup() -> Setup {
         zone: Zone::Library as i32,
     };
     let seat = |name: &str| Seat {
+        automatic: false,
         name: name.into(),
         piles: vec![pile.clone()],
     };
@@ -53,6 +54,7 @@ fn draw(state: &[u8], seat: u32) -> request::Kind {
         action: Some(Action::Draw(Draw { count: 1 })),
     };
     request::Kind::Apply(Apply {
+        view: 0,
         state: state.to_vec(),
         seat,
         command: Some(command),
@@ -100,6 +102,7 @@ fn refusals_and_broken_requests_are_answers() {
         ErrorCode::Unavailable
     );
     let empty = Apply {
+        view: 0,
         state: state.clone(),
         seat: 1,
         command: Some(Command::default()),

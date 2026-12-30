@@ -12,7 +12,7 @@ namespace Mtg.Core
     // The answers of server/openapi.yaml, with the fields the game uses.
     public sealed class Session { public string Token; }
     public sealed class GamePlayer { public uint Seat; public string Name; }
-    public sealed class GameInfo { public string Id, Code, RulesProfile, Status; public uint Seat, Winner; public List<GamePlayer> Players; }
+    public sealed class GameInfo { public string Id, Code, Mode, RulesProfile, Status; public uint Seat, Winner; public int Size; public List<GamePlayer> Players; }
     public sealed class RulesProfile { public string Id, Name, ReleasedAt, Mulligan; public List<string> Notes; }
     public sealed class DeckSummary { public string Id, Name, Format; public int Version, Size; }
     public sealed class Images { public string Small, Normal, Large; }
@@ -128,6 +128,9 @@ namespace Mtg.Core
         /// The same key sent again creates nothing more.
         public Task<GameInfo> CreateGame(string name, string deck_id, string rules_profile, string key) =>
             Call<GameInfo>(HttpMethod.Post, "/api/games", new { name, deck_id, rules_profile }, key);
+        /// One to three players against the horde. Alone, the game starts at once.
+        public Task<GameInfo> CreateHorde(string name, string deck_id, string rules_profile, int players, string key) =>
+            Call<GameInfo>(HttpMethod.Post, "/api/games", new { name, deck_id, rules_profile, mode = "horde", players }, key);
         public Task<GameInfo> JoinGame(string code, string name, string deck_id) =>
             Call<GameInfo>(HttpMethod.Post, "/api/games/join", new { code, name, deck_id });
         public Task CancelGame(string id) => Call<object>(HttpMethod.Delete, "/api/games/" + Escape(id));

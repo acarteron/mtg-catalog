@@ -51,118 +51,120 @@ namespace Mtg.Protocol {
             "bXRnLmdhbWUudjEuUGxheWVyEiQKBXpvbmVzGAQgAygLMhUubXRnLmdhbWUu",
             "djEuWm9uZVZpZXcSJAoHb2JqZWN0cxgFIAMoCzITLm10Zy5nYW1lLnYxLk9i",
             "amVjdBIfCgR0dXJuGAYgASgLMhEubXRnLmdhbWUudjEuVHVybhIlCgdvdXRj",
-            "b21lGAcgASgLMhQubXRnLmdhbWUudjEuT3V0Y29tZSLLAQoGUGxheWVyEgwK",
+            "b21lGAcgASgLMhQubXRnLmdhbWUudjEuT3V0Y29tZSLeAQoGUGxheWVyEgwK",
             "BHNlYXQYASABKA0SDAoEbmFtZRgCIAEoCRIMCgRsaWZlGAMgASgREjMKCGNv",
             "dW50ZXJzGAQgAygLMiEubXRnLmdhbWUudjEuUGxheWVyLkNvdW50ZXJzRW50",
             "cnkSEQoJbXVsbGlnYW5zGAUgASgNEgwKBGtlcHQYBiABKAgSEAoIY29uY2Vk",
-            "ZWQYByABKAgaLwoNQ291bnRlcnNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFs",
-            "dWUYAiABKAU6AjgBIlUKCFpvbmVWaWV3EgwKBHNlYXQYASABKA0SHwoEem9u",
-            "ZRgCIAEoDjIRLm10Zy5nYW1lLnYxLlpvbmUSDQoFY291bnQYAyABKA0SCwoD",
-            "aWRzGAQgAygNIoEDCgZPYmplY3QSCgoCaWQYASABKA0SDQoFb3duZXIYAiAB",
-            "KA0SEgoKY29udHJvbGxlchgDIAEoDRIfCgR6b25lGAQgASgOMhEubXRnLmdh",
-            "bWUudjEuWm9uZRIfCgRjYXJkGAUgASgLMhEubXRnLmdhbWUudjEuQ2FyZBIO",
-            "CgZ0YXBwZWQYBiABKAgSEQoJZmFjZV9kb3duGAcgASgIEg4KBnR1cm5lZBgI",
-            "IAEoCBIzCghjb3VudGVycxgJIAMoCzIhLm10Zy5nYW1lLnYxLk9iamVjdC5D",
-            "b3VudGVyc0VudHJ5EgkKAXgYCiABKA0SCQoBeRgLIAEoDRITCgthdHRhY2hl",
-            "ZF90bxgMIAEoDRINCgV0b2tlbhgNIAEoCBIOCgZkYW1hZ2UYDiABKA0SEQoJ",
-            "YXR0YWNraW5nGA8gASgNEhAKCGJsb2NraW5nGBAgASgNGi8KDUNvdW50ZXJz",
-            "RW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgFOgI4ASKUAQoEQ2Fy",
-            "ZBITCgtzY3J5ZmFsbF9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEhEKCXR5cGVf",
-            "bGluZRgDIAEoCRIRCgltYW5hX2Nvc3QYBCABKAkSDQoFcG93ZXIYBSABKAkS",
-            "EQoJdG91Z2huZXNzGAYgASgJEg0KBWltYWdlGAcgASgJEhIKCmJhY2tfaW1h",
-            "Z2UYCCABKAkiSQoEVHVybhIOCgZudW1iZXIYASABKA0SDgoGYWN0aXZlGAIg",
-            "ASgNEiEKBXBoYXNlGAMgASgOMhIubXRnLmdhbWUudjEuUGhhc2UiKwoHT3V0",
-            "Y29tZRIQCghmaW5pc2hlZBgBIAEoCBIOCgZ3aW5uZXIYAiABKA0i/wkKB0Nv",
-            "bW1hbmQSFQoNY2xpZW50X2NtZF9pZBgBIAEoCRIhCgRkcmF3GAIgASgLMhEu",
-            "bXRnLmdhbWUudjEuRHJhd0gAEiEKBG1vdmUYAyABKAsyES5tdGcuZ2FtZS52",
-            "MS5Nb3ZlSAASKAoIbW92ZV90b3AYBCABKAsyFC5tdGcuZ2FtZS52MS5Nb3Zl",
-            "VG9wSAASJwoHc2h1ZmZsZRgFIAEoCzIULm10Zy5nYW1lLnYxLlNodWZmbGVI",
-            "ABIfCgN0YXAYBiABKAsyEC5tdGcuZ2FtZS52MS5UYXBIABIqCgl1bnRhcF9h",
-            "bGwYByABKAsyFS5tdGcuZ2FtZS52MS5VbnRhcEFsbEgAEiMKBXBsYWNlGAgg",
-            "ASgLMhIubXRnLmdhbWUudjEuUGxhY2VIABIwCgxhZGRfY291bnRlcnMYCSAB",
-            "KAsyGC5tdGcuZ2FtZS52MS5BZGRDb3VudGVyc0gAEi4KC2NoYW5nZV9saWZl",
-            "GAogASgLMhcubXRnLmdhbWUudjEuQ2hhbmdlTGlmZUgAEioKCXR1cm5fb3Zl",
-            "chgLIAEoCzIVLm10Zy5nYW1lLnYxLlR1cm5PdmVySAASJQoGYXR0YWNoGAwg",
-            "ASgLMhMubXRnLmdhbWUudjEuQXR0YWNoSAASMAoMY3JlYXRlX3Rva2VuGA0g",
-            "ASgLMhgubXRnLmdhbWUudjEuQ3JlYXRlVG9rZW5IABIhCgRjb3B5GA4gASgL",
-            "MhEubXRnLmdhbWUudjEuQ29weUgAEjAKDGdpdmVfY29udHJvbBgPIAEoCzIY",
-            "Lm10Zy5nYW1lLnYxLkdpdmVDb250cm9sSAASIQoEbG9vaxgQIAEoCzIRLm10",
-            "Zy5nYW1lLnYxLkxvb2tIABIlCgZyZXZlYWwYESABKAsyEy5tdGcuZ2FtZS52",
-            "MS5SZXZlYWxIABInCgdjb25jZWFsGBIgASgLMhQubXRnLmdhbWUudjEuQ29u",
-            "Y2VhbEgAEjQKDmRpc2NhcmRfcmFuZG9tGBMgASgLMhoubXRnLmdhbWUudjEu",
-            "RGlzY2FyZFJhbmRvbUgAEjIKDXRha2VfbXVsbGlnYW4YFCABKAsyGS5tdGcu",
-            "Z2FtZS52MS5UYWtlTXVsbGlnYW5IABIhCgRrZWVwGBUgASgLMhEubXRnLmdh",
-            "bWUudjEuS2VlcEgAEiEKBHJvbGwYFiABKAsyES5tdGcuZ2FtZS52MS5Sb2xs",
-            "SAASIQoEY2hhdBgXIAEoCzIRLm10Zy5nYW1lLnYxLkNoYXRIABIqCglzZXRf",
-            "cGhhc2UYGCABKAsyFS5tdGcuZ2FtZS52MS5TZXRQaGFzZUgAEigKCGVuZF90",
-            "dXJuGBkgASgLMhQubXRnLmdhbWUudjEuRW5kVHVybkgAEiEKBHBhc3MYGiAB",
-            "KAsyES5tdGcuZ2FtZS52MS5QYXNzSAASOgoRZGVjbGFyZV9hdHRhY2tlcnMY",
-            "GyABKAsyHS5tdGcuZ2FtZS52MS5EZWNsYXJlQXR0YWNrZXJzSAASOAoQZGVj",
-            "bGFyZV9ibG9ja2VycxgcIAEoCzIcLm10Zy5nYW1lLnYxLkRlY2xhcmVCbG9j",
-            "a2Vyc0gAEi4KC21hcmtfZGFtYWdlGB0gASgLMhcubXRnLmdhbWUudjEuTWFy",
-            "a0RhbWFnZUgAEicKB2NvbmNlZGUYHiABKAsyFC5tdGcuZ2FtZS52MS5Db25j",
-            "ZWRlSABCCAoGYWN0aW9uIhUKBERyYXcSDQoFY291bnQYASABKA0iewoETW92",
-            "ZRILCgNpZHMYASADKA0SHQoCdG8YAiABKA4yES5tdGcuZ2FtZS52MS5ab25l",
-            "Eg4KBmJvdHRvbRgDIAEoCBIRCglmYWNlX2Rvd24YBCABKAgSDgoGdGFwcGVk",
-            "GAUgASgIEgkKAXgYBiABKA0SCQoBeRgHIAEoDSJKCgdNb3ZlVG9wEg0KBWNv",
-            "dW50GAEgASgNEh0KAnRvGAIgASgOMhEubXRnLmdhbWUudjEuWm9uZRIRCglm",
-            "YWNlX2Rvd24YAyABKAgiCQoHU2h1ZmZsZSIiCgNUYXASCwoDaWRzGAEgAygN",
-            "Eg4KBnRhcHBlZBgCIAEoCCIKCghVbnRhcEFsbCIpCgVQbGFjZRIKCgJpZBgB",
-            "IAEoDRIJCgF4GAIgASgNEgkKAXkYAyABKA0iNgoLQWRkQ291bnRlcnMSCgoC",
-            "aWQYASABKA0SDAoEa2luZBgCIAEoCRINCgVkZWx0YRgDIAEoESIbCgpDaGFu",
-            "Z2VMaWZlEg0KBWRlbHRhGAEgASgRIjkKCFR1cm5PdmVyEgoKAmlkGAEgASgN",
-            "EhEKCWZhY2VfZG93bhgCIAEoCBIOCgZ0dXJuZWQYAyABKAgiIAoGQXR0YWNo",
-            "EgoKAmlkGAEgASgNEgoKAnRvGAIgASgNInUKC0NyZWF0ZVRva2VuEgwKBG5h",
-            "bWUYASABKAkSEQoJdHlwZV9saW5lGAIgASgJEg0KBXBvd2VyGAMgASgJEhEK",
-            "CXRvdWdobmVzcxgEIAEoCRINCgVjb3VudBgFIAEoDRIJCgF4GAYgASgNEgkK",
-            "AXkYByABKA0iEgoEQ29weRIKCgJpZBgBIAEoDSInCgtHaXZlQ29udHJvbBIK",
-            "CgJpZBgBIAEoDRIMCgRzZWF0GAIgASgNIhUKBExvb2sSDQoFY291bnQYASAB",
-            "KA0iFQoGUmV2ZWFsEgsKA2lkcxgBIAMoDSIJCgdDb25jZWFsIh4KDURpc2Nh",
-            "cmRSYW5kb20SDQoFY291bnQYASABKA0iDgoMVGFrZU11bGxpZ2FuIhYKBEtl",
-            "ZXASDgoGYm90dG9tGAEgAygNIiQKBFJvbGwSDQoFc2lkZXMYASABKA0SDQoF",
-            "Y291bnQYAiABKA0iFAoEQ2hhdBIMCgR0ZXh0GAEgASgJIi0KCFNldFBoYXNl",
-            "EiEKBXBoYXNlGAEgASgOMhIubXRnLmdhbWUudjEuUGhhc2UiCQoHRW5kVHVy",
-            "biIGCgRQYXNzIjwKEERlY2xhcmVBdHRhY2tlcnMSKAoJYXR0YWNrZXJzGAEg",
-            "AygLMhUubXRnLmdhbWUudjEuQXR0YWNrZXIiJAoIQXR0YWNrZXISCgoCaWQY",
-            "ASABKA0SDAoEc2VhdBgCIAEoDSI5Cg9EZWNsYXJlQmxvY2tlcnMSJgoIYmxv",
-            "Y2tlcnMYASADKAsyFC5tdGcuZ2FtZS52MS5CbG9ja2VyIicKB0Jsb2NrZXIS",
-            "CgoCaWQYASABKA0SEAoIYXR0YWNrZXIYAiABKA0iJwoKTWFya0RhbWFnZRIK",
-            "CgJpZBgBIAEoDRINCgVkZWx0YRgCIAEoESIJCgdDb25jZWRlIo8FCghIYXBw",
-            "ZW5lZBIoCgRraW5kGAEgASgOMhoubXRnLmdhbWUudjEuSGFwcGVuZWQuS2lu",
-            "ZBIkCgdtb3Rpb25zGAIgAygLMhMubXRnLmdhbWUudjEuTW90aW9uEg4KBmFt",
-            "b3VudBgDIAEoERINCgVyb2xscxgEIAMoDRIMCgR0ZXh0GAUgASgJEgsKA2lk",
-            "cxgGIAMoDRIMCgRzZWF0GAcgASgNIuoDCgRLaW5kEhQKEEtJTkRfVU5TUEVD",
-            "SUZJRUQQABINCglLSU5EX0RSQVcQARINCglLSU5EX01PVkUQAhIQCgxLSU5E",
-            "X1NIVUZGTEUQAxIMCghLSU5EX1RBUBAEEg4KCktJTkRfVU5UQVAQBRIOCgpL",
-            "SU5EX1BMQUNFEAYSEQoNS0lORF9DT1VOVEVSUxAHEg0KCUtJTkRfTElGRRAI",
-            "EhIKDktJTkRfVFVSTl9PVkVSEAkSDwoLS0lORF9BVFRBQ0gQChIOCgpLSU5E",
-            "X1RPS0VOEAsSEAoMS0lORF9DT05UUk9MEAwSDQoJS0lORF9MT09LEA0SDwoL",
-            "S0lORF9SRVZFQUwQDhIQCgxLSU5EX0NPTkNFQUwQDxIXChNLSU5EX0RJU0NB",
-            "UkRfUkFORE9NEBASEQoNS0lORF9NVUxMSUdBThAREg0KCUtJTkRfS0VFUBAS",
-            "Eg0KCUtJTkRfUk9MTBATEg0KCUtJTkRfQ0hBVBAUEg4KCktJTkRfUEhBU0UQ",
-            "FRIRCg1LSU5EX0VORF9UVVJOEBYSDQoJS0lORF9QQVNTEBcSEgoOS0lORF9B",
-            "VFRBQ0tFUlMQGBIRCg1LSU5EX0JMT0NLRVJTEBkSDwoLS0lORF9EQU1BR0UQ",
-            "GhIQCgxLSU5EX0NPTkNFREUQGyJ3CgZNb3Rpb24SDQoFb3duZXIYASABKA0S",
-            "HwoEZnJvbRgCIAEoDjIRLm10Zy5nYW1lLnYxLlpvbmUSHQoCdG8YAyABKA4y",
-            "ES5tdGcuZ2FtZS52MS5ab25lEg8KB2Zyb21faWQYBCABKA0SDQoFdG9faWQY",
-            "BSABKA0qyAEKCUVycm9yQ29kZRIaChZFUlJPUl9DT0RFX1VOU1BFQ0lGSUVE",
-            "EAASGAoURVJST1JfQ09ERV9NQUxGT1JNRUQQARIdChlFUlJPUl9DT0RFX1VO",
-            "S05PV05fT0JKRUNUEAISGAoURVJST1JfQ09ERV9OT1RfWU9VUlMQAxIWChJF",
-            "UlJPUl9DT0RFX0lMTEVHQUwQBBIYChRFUlJPUl9DT0RFX0dBTUVfT1ZFUhAF",
-            "EhoKFkVSUk9SX0NPREVfVU5BVkFJTEFCTEUQBip5CghNdWxsaWdhbhIYChRN",
-            "VUxMSUdBTl9VTlNQRUNJRklFRBAAEhMKD01VTExJR0FOX0xPTkRPThABEhYK",
-            "Ek1VTExJR0FOX1ZBTkNPVVZFUhACEhIKDk1VTExJR0FOX1BBUklTEAMSEgoO",
-            "TVVMTElHQU5fRklSU1QQBCqtAQoEWm9uZRIUChBaT05FX1VOU1BFQ0lGSUVE",
-            "EAASEAoMWk9ORV9MSUJSQVJZEAESDQoJWk9ORV9IQU5EEAISFAoQWk9ORV9C",
-            "QVRUTEVGSUVMRBADEhIKDlpPTkVfR1JBVkVZQVJEEAQSDgoKWk9ORV9FWElM",
-            "RRAFEhAKDFpPTkVfQ09NTUFORBAGEg4KClpPTkVfU1RBQ0sQBxISCg5aT05F",
-            "X1NJREVCT0FSRBAIKr8BCgVQaGFzZRIVChFQSEFTRV9VTlNQRUNJRklFRBAA",
-            "Eg8KC1BIQVNFX1VOVEFQEAESEAoMUEhBU0VfVVBLRUVQEAISDgoKUEhBU0Vf",
-            "RFJBVxADEhAKDFBIQVNFX01BSU5fMRAEEhMKD1BIQVNFX0FUVEFDS0VSUxAF",
-            "EhIKDlBIQVNFX0JMT0NLRVJTEAYSEAoMUEhBU0VfREFNQUdFEAcSEAoMUEhB",
-            "U0VfTUFJTl8yEAgSDQoJUEhBU0VfRU5EEAlCQFovZ2l0aHViLmNvbS9hY2Fy",
-            "dGVyb24vbXRnL3NlcnZlci9pbnRlcm5hbC9nYW1lcGKqAgxNdGcuUHJvdG9j",
-            "b2xiBnByb3RvMw=="));
+            "ZWQYByABKAgSEQoJYXV0b21hdGljGAggASgIGi8KDUNvdW50ZXJzRW50cnkS",
+            "CwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgFOgI4ASJVCghab25lVmlldxIM",
+            "CgRzZWF0GAEgASgNEh8KBHpvbmUYAiABKA4yES5tdGcuZ2FtZS52MS5ab25l",
+            "Eg0KBWNvdW50GAMgASgNEgsKA2lkcxgEIAMoDSKBAwoGT2JqZWN0EgoKAmlk",
+            "GAEgASgNEg0KBW93bmVyGAIgASgNEhIKCmNvbnRyb2xsZXIYAyABKA0SHwoE",
+            "em9uZRgEIAEoDjIRLm10Zy5nYW1lLnYxLlpvbmUSHwoEY2FyZBgFIAEoCzIR",
+            "Lm10Zy5nYW1lLnYxLkNhcmQSDgoGdGFwcGVkGAYgASgIEhEKCWZhY2VfZG93",
+            "bhgHIAEoCBIOCgZ0dXJuZWQYCCABKAgSMwoIY291bnRlcnMYCSADKAsyIS5t",
+            "dGcuZ2FtZS52MS5PYmplY3QuQ291bnRlcnNFbnRyeRIJCgF4GAogASgNEgkK",
+            "AXkYCyABKA0SEwoLYXR0YWNoZWRfdG8YDCABKA0SDQoFdG9rZW4YDSABKAgS",
+            "DgoGZGFtYWdlGA4gASgNEhEKCWF0dGFja2luZxgPIAEoDRIQCghibG9ja2lu",
+            "ZxgQIAEoDRovCg1Db3VudGVyc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1",
+            "ZRgCIAEoBToCOAEilAEKBENhcmQSEwoLc2NyeWZhbGxfaWQYASABKAkSDAoE",
+            "bmFtZRgCIAEoCRIRCgl0eXBlX2xpbmUYAyABKAkSEQoJbWFuYV9jb3N0GAQg",
+            "ASgJEg0KBXBvd2VyGAUgASgJEhEKCXRvdWdobmVzcxgGIAEoCRINCgVpbWFn",
+            "ZRgHIAEoCRISCgpiYWNrX2ltYWdlGAggASgJIkkKBFR1cm4SDgoGbnVtYmVy",
+            "GAEgASgNEg4KBmFjdGl2ZRgCIAEoDRIhCgVwaGFzZRgDIAEoDjISLm10Zy5n",
+            "YW1lLnYxLlBoYXNlIisKB091dGNvbWUSEAoIZmluaXNoZWQYASABKAgSDgoG",
+            "d2lubmVyGAIgASgNIqoKCgdDb21tYW5kEhUKDWNsaWVudF9jbWRfaWQYASAB",
+            "KAkSIQoEZHJhdxgCIAEoCzIRLm10Zy5nYW1lLnYxLkRyYXdIABIhCgRtb3Zl",
+            "GAMgASgLMhEubXRnLmdhbWUudjEuTW92ZUgAEigKCG1vdmVfdG9wGAQgASgL",
+            "MhQubXRnLmdhbWUudjEuTW92ZVRvcEgAEicKB3NodWZmbGUYBSABKAsyFC5t",
+            "dGcuZ2FtZS52MS5TaHVmZmxlSAASHwoDdGFwGAYgASgLMhAubXRnLmdhbWUu",
+            "djEuVGFwSAASKgoJdW50YXBfYWxsGAcgASgLMhUubXRnLmdhbWUudjEuVW50",
+            "YXBBbGxIABIjCgVwbGFjZRgIIAEoCzISLm10Zy5nYW1lLnYxLlBsYWNlSAAS",
+            "MAoMYWRkX2NvdW50ZXJzGAkgASgLMhgubXRnLmdhbWUudjEuQWRkQ291bnRl",
+            "cnNIABIuCgtjaGFuZ2VfbGlmZRgKIAEoCzIXLm10Zy5nYW1lLnYxLkNoYW5n",
+            "ZUxpZmVIABIqCgl0dXJuX292ZXIYCyABKAsyFS5tdGcuZ2FtZS52MS5UdXJu",
+            "T3ZlckgAEiUKBmF0dGFjaBgMIAEoCzITLm10Zy5nYW1lLnYxLkF0dGFjaEgA",
+            "EjAKDGNyZWF0ZV90b2tlbhgNIAEoCzIYLm10Zy5nYW1lLnYxLkNyZWF0ZVRv",
+            "a2VuSAASIQoEY29weRgOIAEoCzIRLm10Zy5nYW1lLnYxLkNvcHlIABIwCgxn",
+            "aXZlX2NvbnRyb2wYDyABKAsyGC5tdGcuZ2FtZS52MS5HaXZlQ29udHJvbEgA",
+            "EiEKBGxvb2sYECABKAsyES5tdGcuZ2FtZS52MS5Mb29rSAASJQoGcmV2ZWFs",
+            "GBEgASgLMhMubXRnLmdhbWUudjEuUmV2ZWFsSAASJwoHY29uY2VhbBgSIAEo",
+            "CzIULm10Zy5nYW1lLnYxLkNvbmNlYWxIABI0Cg5kaXNjYXJkX3JhbmRvbRgT",
+            "IAEoCzIaLm10Zy5nYW1lLnYxLkRpc2NhcmRSYW5kb21IABIyCg10YWtlX211",
+            "bGxpZ2FuGBQgASgLMhkubXRnLmdhbWUudjEuVGFrZU11bGxpZ2FuSAASIQoE",
+            "a2VlcBgVIAEoCzIRLm10Zy5nYW1lLnYxLktlZXBIABIhCgRyb2xsGBYgASgL",
+            "MhEubXRnLmdhbWUudjEuUm9sbEgAEiEKBGNoYXQYFyABKAsyES5tdGcuZ2Ft",
+            "ZS52MS5DaGF0SAASKgoJc2V0X3BoYXNlGBggASgLMhUubXRnLmdhbWUudjEu",
+            "U2V0UGhhc2VIABIoCghlbmRfdHVybhgZIAEoCzIULm10Zy5nYW1lLnYxLkVu",
+            "ZFR1cm5IABIhCgRwYXNzGBogASgLMhEubXRnLmdhbWUudjEuUGFzc0gAEjoK",
+            "EWRlY2xhcmVfYXR0YWNrZXJzGBsgASgLMh0ubXRnLmdhbWUudjEuRGVjbGFy",
+            "ZUF0dGFja2Vyc0gAEjgKEGRlY2xhcmVfYmxvY2tlcnMYHCABKAsyHC5tdGcu",
+            "Z2FtZS52MS5EZWNsYXJlQmxvY2tlcnNIABIuCgttYXJrX2RhbWFnZRgdIAEo",
+            "CzIXLm10Zy5nYW1lLnYxLk1hcmtEYW1hZ2VIABInCgdjb25jZWRlGB4gASgL",
+            "MhQubXRnLmdhbWUudjEuQ29uY2VkZUgAEikKCGFubm91bmNlGB8gASgLMhUu",
+            "bXRnLmdhbWUudjEuQW5ub3VuY2VIAEIICgZhY3Rpb24iFQoERHJhdxINCgVj",
+            "b3VudBgBIAEoDSJ7CgRNb3ZlEgsKA2lkcxgBIAMoDRIdCgJ0bxgCIAEoDjIR",
+            "Lm10Zy5nYW1lLnYxLlpvbmUSDgoGYm90dG9tGAMgASgIEhEKCWZhY2VfZG93",
+            "bhgEIAEoCBIOCgZ0YXBwZWQYBSABKAgSCQoBeBgGIAEoDRIJCgF5GAcgASgN",
+            "IlgKB01vdmVUb3ASDQoFY291bnQYASABKA0SHQoCdG8YAiABKA4yES5tdGcu",
+            "Z2FtZS52MS5ab25lEhEKCWZhY2VfZG93bhgDIAEoCBIMCgRzZWF0GAQgASgN",
+            "IgkKB1NodWZmbGUiIgoDVGFwEgsKA2lkcxgBIAMoDRIOCgZ0YXBwZWQYAiAB",
+            "KAgiCgoIVW50YXBBbGwiKQoFUGxhY2USCgoCaWQYASABKA0SCQoBeBgCIAEo",
+            "DRIJCgF5GAMgASgNIjYKC0FkZENvdW50ZXJzEgoKAmlkGAEgASgNEgwKBGtp",
+            "bmQYAiABKAkSDQoFZGVsdGEYAyABKBEiGwoKQ2hhbmdlTGlmZRINCgVkZWx0",
+            "YRgBIAEoESI5CghUdXJuT3ZlchIKCgJpZBgBIAEoDRIRCglmYWNlX2Rvd24Y",
+            "AiABKAgSDgoGdHVybmVkGAMgASgIIiAKBkF0dGFjaBIKCgJpZBgBIAEoDRIK",
+            "CgJ0bxgCIAEoDSJ1CgtDcmVhdGVUb2tlbhIMCgRuYW1lGAEgASgJEhEKCXR5",
+            "cGVfbGluZRgCIAEoCRINCgVwb3dlchgDIAEoCRIRCgl0b3VnaG5lc3MYBCAB",
+            "KAkSDQoFY291bnQYBSABKA0SCQoBeBgGIAEoDRIJCgF5GAcgASgNIhIKBENv",
+            "cHkSCgoCaWQYASABKA0iJwoLR2l2ZUNvbnRyb2wSCgoCaWQYASABKA0SDAoE",
+            "c2VhdBgCIAEoDSIVCgRMb29rEg0KBWNvdW50GAEgASgNIhUKBlJldmVhbBIL",
+            "CgNpZHMYASADKA0iCQoHQ29uY2VhbCIeCg1EaXNjYXJkUmFuZG9tEg0KBWNv",
+            "dW50GAEgASgNIg4KDFRha2VNdWxsaWdhbiIWCgRLZWVwEg4KBmJvdHRvbRgB",
+            "IAMoDSIkCgRSb2xsEg0KBXNpZGVzGAEgASgNEg0KBWNvdW50GAIgASgNIhQK",
+            "BENoYXQSDAoEdGV4dBgBIAEoCSItCghTZXRQaGFzZRIhCgVwaGFzZRgBIAEo",
+            "DjISLm10Zy5nYW1lLnYxLlBoYXNlIgkKB0VuZFR1cm4iBgoEUGFzcyI8ChBE",
+            "ZWNsYXJlQXR0YWNrZXJzEigKCWF0dGFja2VycxgBIAMoCzIVLm10Zy5nYW1l",
+            "LnYxLkF0dGFja2VyIiQKCEF0dGFja2VyEgoKAmlkGAEgASgNEgwKBHNlYXQY",
+            "AiABKA0iOQoPRGVjbGFyZUJsb2NrZXJzEiYKCGJsb2NrZXJzGAEgAygLMhQu",
+            "bXRnLmdhbWUudjEuQmxvY2tlciInCgdCbG9ja2VyEgoKAmlkGAEgASgNEhAK",
+            "CGF0dGFja2VyGAIgASgNIicKCk1hcmtEYW1hZ2USCgoCaWQYASABKA0SDQoF",
+            "ZGVsdGEYAiABKBEiCQoHQ29uY2VkZSIYCghBbm5vdW5jZRIMCgR0ZXh0GAEg",
+            "ASgJIqIFCghIYXBwZW5lZBIoCgRraW5kGAEgASgOMhoubXRnLmdhbWUudjEu",
+            "SGFwcGVuZWQuS2luZBIkCgdtb3Rpb25zGAIgAygLMhMubXRnLmdhbWUudjEu",
+            "TW90aW9uEg4KBmFtb3VudBgDIAEoERINCgVyb2xscxgEIAMoDRIMCgR0ZXh0",
+            "GAUgASgJEgsKA2lkcxgGIAMoDRIMCgRzZWF0GAcgASgNIv0DCgRLaW5kEhQK",
+            "EEtJTkRfVU5TUEVDSUZJRUQQABINCglLSU5EX0RSQVcQARINCglLSU5EX01P",
+            "VkUQAhIQCgxLSU5EX1NIVUZGTEUQAxIMCghLSU5EX1RBUBAEEg4KCktJTkRf",
+            "VU5UQVAQBRIOCgpLSU5EX1BMQUNFEAYSEQoNS0lORF9DT1VOVEVSUxAHEg0K",
+            "CUtJTkRfTElGRRAIEhIKDktJTkRfVFVSTl9PVkVSEAkSDwoLS0lORF9BVFRB",
+            "Q0gQChIOCgpLSU5EX1RPS0VOEAsSEAoMS0lORF9DT05UUk9MEAwSDQoJS0lO",
+            "RF9MT09LEA0SDwoLS0lORF9SRVZFQUwQDhIQCgxLSU5EX0NPTkNFQUwQDxIX",
+            "ChNLSU5EX0RJU0NBUkRfUkFORE9NEBASEQoNS0lORF9NVUxMSUdBThAREg0K",
+            "CUtJTkRfS0VFUBASEg0KCUtJTkRfUk9MTBATEg0KCUtJTkRfQ0hBVBAUEg4K",
+            "CktJTkRfUEhBU0UQFRIRCg1LSU5EX0VORF9UVVJOEBYSDQoJS0lORF9QQVNT",
+            "EBcSEgoOS0lORF9BVFRBQ0tFUlMQGBIRCg1LSU5EX0JMT0NLRVJTEBkSDwoL",
+            "S0lORF9EQU1BR0UQGhIQCgxLSU5EX0NPTkNFREUQGxIRCg1LSU5EX0FOTk9V",
+            "TkNFEBwidwoGTW90aW9uEg0KBW93bmVyGAEgASgNEh8KBGZyb20YAiABKA4y",
+            "ES5tdGcuZ2FtZS52MS5ab25lEh0KAnRvGAMgASgOMhEubXRnLmdhbWUudjEu",
+            "Wm9uZRIPCgdmcm9tX2lkGAQgASgNEg0KBXRvX2lkGAUgASgNKsgBCglFcnJv",
+            "ckNvZGUSGgoWRVJST1JfQ09ERV9VTlNQRUNJRklFRBAAEhgKFEVSUk9SX0NP",
+            "REVfTUFMRk9STUVEEAESHQoZRVJST1JfQ09ERV9VTktOT1dOX09CSkVDVBAC",
+            "EhgKFEVSUk9SX0NPREVfTk9UX1lPVVJTEAMSFgoSRVJST1JfQ09ERV9JTExF",
+            "R0FMEAQSGAoURVJST1JfQ09ERV9HQU1FX09WRVIQBRIaChZFUlJPUl9DT0RF",
+            "X1VOQVZBSUxBQkxFEAYqeQoITXVsbGlnYW4SGAoUTVVMTElHQU5fVU5TUEVD",
+            "SUZJRUQQABITCg9NVUxMSUdBTl9MT05ET04QARIWChJNVUxMSUdBTl9WQU5D",
+            "T1VWRVIQAhISCg5NVUxMSUdBTl9QQVJJUxADEhIKDk1VTExJR0FOX0ZJUlNU",
+            "EAQqrQEKBFpvbmUSFAoQWk9ORV9VTlNQRUNJRklFRBAAEhAKDFpPTkVfTElC",
+            "UkFSWRABEg0KCVpPTkVfSEFORBACEhQKEFpPTkVfQkFUVExFRklFTEQQAxIS",
+            "Cg5aT05FX0dSQVZFWUFSRBAEEg4KClpPTkVfRVhJTEUQBRIQCgxaT05FX0NP",
+            "TU1BTkQQBhIOCgpaT05FX1NUQUNLEAcSEgoOWk9ORV9TSURFQk9BUkQQCCq/",
+            "AQoFUGhhc2USFQoRUEhBU0VfVU5TUEVDSUZJRUQQABIPCgtQSEFTRV9VTlRB",
+            "UBABEhAKDFBIQVNFX1VQS0VFUBACEg4KClBIQVNFX0RSQVcQAxIQCgxQSEFT",
+            "RV9NQUlOXzEQBBITCg9QSEFTRV9BVFRBQ0tFUlMQBRISCg5QSEFTRV9CTE9D",
+            "S0VSUxAGEhAKDFBIQVNFX0RBTUFHRRAHEhAKDFBIQVNFX01BSU5fMhAIEg0K",
+            "CVBIQVNFX0VORBAJQkBaL2dpdGh1Yi5jb20vYWNhcnRlcm9uL210Zy9zZXJ2",
+            "ZXIvaW50ZXJuYWwvZ2FtZXBiqgIMTXRnLlByb3RvY29sYgZwcm90bzM="));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { },
           new pbr::GeneratedClrTypeInfo(new[] {typeof(global::Mtg.Protocol.ErrorCode), typeof(global::Mtg.Protocol.Mulligan), typeof(global::Mtg.Protocol.Zone), typeof(global::Mtg.Protocol.Phase), }, null, new pbr::GeneratedClrTypeInfo[] {
@@ -175,16 +177,16 @@ namespace Mtg.Protocol {
             new pbr::GeneratedClrTypeInfo(typeof(global::Mtg.Protocol.Error), global::Mtg.Protocol.Error.Parser, new[]{ "ClientCmdId", "Code", "Message" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Mtg.Protocol.Presence), global::Mtg.Protocol.Presence.Parser, new[]{ "Connected" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Mtg.Protocol.View), global::Mtg.Protocol.View.Parser, new[]{ "RulesProfile", "Mulligan", "Players", "Zones", "Objects", "Turn", "Outcome" }, null, null, null, null),
-            new pbr::GeneratedClrTypeInfo(typeof(global::Mtg.Protocol.Player), global::Mtg.Protocol.Player.Parser, new[]{ "Seat", "Name", "Life", "Counters", "Mulligans", "Kept", "Conceded" }, null, null, null, new pbr::GeneratedClrTypeInfo[] { null, }),
+            new pbr::GeneratedClrTypeInfo(typeof(global::Mtg.Protocol.Player), global::Mtg.Protocol.Player.Parser, new[]{ "Seat", "Name", "Life", "Counters", "Mulligans", "Kept", "Conceded", "Automatic" }, null, null, null, new pbr::GeneratedClrTypeInfo[] { null, }),
             new pbr::GeneratedClrTypeInfo(typeof(global::Mtg.Protocol.ZoneView), global::Mtg.Protocol.ZoneView.Parser, new[]{ "Seat", "Zone", "Count", "Ids" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Mtg.Protocol.Object), global::Mtg.Protocol.Object.Parser, new[]{ "Id", "Owner", "Controller", "Zone", "Card", "Tapped", "FaceDown", "Turned", "Counters", "X", "Y", "AttachedTo", "Token", "Damage", "Attacking", "Blocking" }, null, null, null, new pbr::GeneratedClrTypeInfo[] { null, }),
             new pbr::GeneratedClrTypeInfo(typeof(global::Mtg.Protocol.Card), global::Mtg.Protocol.Card.Parser, new[]{ "ScryfallId", "Name", "TypeLine", "ManaCost", "Power", "Toughness", "Image", "BackImage" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Mtg.Protocol.Turn), global::Mtg.Protocol.Turn.Parser, new[]{ "Number", "Active", "Phase" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Mtg.Protocol.Outcome), global::Mtg.Protocol.Outcome.Parser, new[]{ "Finished", "Winner" }, null, null, null, null),
-            new pbr::GeneratedClrTypeInfo(typeof(global::Mtg.Protocol.Command), global::Mtg.Protocol.Command.Parser, new[]{ "ClientCmdId", "Draw", "Move", "MoveTop", "Shuffle", "Tap", "UntapAll", "Place", "AddCounters", "ChangeLife", "TurnOver", "Attach", "CreateToken", "Copy", "GiveControl", "Look", "Reveal", "Conceal", "DiscardRandom", "TakeMulligan", "Keep", "Roll", "Chat", "SetPhase", "EndTurn", "Pass", "DeclareAttackers", "DeclareBlockers", "MarkDamage", "Concede" }, new[]{ "Action" }, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::Mtg.Protocol.Command), global::Mtg.Protocol.Command.Parser, new[]{ "ClientCmdId", "Draw", "Move", "MoveTop", "Shuffle", "Tap", "UntapAll", "Place", "AddCounters", "ChangeLife", "TurnOver", "Attach", "CreateToken", "Copy", "GiveControl", "Look", "Reveal", "Conceal", "DiscardRandom", "TakeMulligan", "Keep", "Roll", "Chat", "SetPhase", "EndTurn", "Pass", "DeclareAttackers", "DeclareBlockers", "MarkDamage", "Concede", "Announce" }, new[]{ "Action" }, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Mtg.Protocol.Draw), global::Mtg.Protocol.Draw.Parser, new[]{ "Count" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Mtg.Protocol.Move), global::Mtg.Protocol.Move.Parser, new[]{ "Ids", "To", "Bottom", "FaceDown", "Tapped", "X", "Y" }, null, null, null, null),
-            new pbr::GeneratedClrTypeInfo(typeof(global::Mtg.Protocol.MoveTop), global::Mtg.Protocol.MoveTop.Parser, new[]{ "Count", "To", "FaceDown" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::Mtg.Protocol.MoveTop), global::Mtg.Protocol.MoveTop.Parser, new[]{ "Count", "To", "FaceDown", "Seat" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Mtg.Protocol.Shuffle), global::Mtg.Protocol.Shuffle.Parser, null, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Mtg.Protocol.Tap), global::Mtg.Protocol.Tap.Parser, new[]{ "Ids", "Tapped" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Mtg.Protocol.UntapAll), global::Mtg.Protocol.UntapAll.Parser, null, null, null, null, null),
@@ -213,6 +215,7 @@ namespace Mtg.Protocol {
             new pbr::GeneratedClrTypeInfo(typeof(global::Mtg.Protocol.Blocker), global::Mtg.Protocol.Blocker.Parser, new[]{ "Id", "Attacker" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Mtg.Protocol.MarkDamage), global::Mtg.Protocol.MarkDamage.Parser, new[]{ "Id", "Delta" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Mtg.Protocol.Concede), global::Mtg.Protocol.Concede.Parser, null, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::Mtg.Protocol.Announce), global::Mtg.Protocol.Announce.Parser, new[]{ "Text" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Mtg.Protocol.Happened), global::Mtg.Protocol.Happened.Parser, new[]{ "Kind", "Motions", "Amount", "Rolls", "Text", "Ids", "Seat" }, null, new[]{ typeof(global::Mtg.Protocol.Happened.Types.Kind) }, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Mtg.Protocol.Motion), global::Mtg.Protocol.Motion.Parser, new[]{ "Owner", "From", "To", "FromId", "ToId" }, null, null, null, null)
           }));
@@ -3381,6 +3384,7 @@ namespace Mtg.Protocol {
       mulligans_ = other.mulligans_;
       kept_ = other.kept_;
       conceded_ = other.conceded_;
+      automatic_ = other.automatic_;
       _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
     }
 
@@ -3473,6 +3477,24 @@ namespace Mtg.Protocol {
       }
     }
 
+    /// <summary>Field number for the "automatic" field.</summary>
+    public const int AutomaticFieldNumber = 8;
+    private bool automatic_;
+    /**
+     * <summary>
+     *  Played by the server: the Horde. Its library is its life. The other players are together against
+     *  it, and act on its cards as on their own, since nobody is there to do it.
+     * </summary>
+     */
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Automatic {
+      get { return automatic_; }
+      set {
+        automatic_ = value;
+      }
+    }
+
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public override bool Equals(object other) {
@@ -3495,6 +3517,7 @@ namespace Mtg.Protocol {
       if (Mulligans != other.Mulligans) return false;
       if (Kept != other.Kept) return false;
       if (Conceded != other.Conceded) return false;
+      if (Automatic != other.Automatic) return false;
       return Equals(_unknownFields, other._unknownFields);
     }
 
@@ -3509,6 +3532,7 @@ namespace Mtg.Protocol {
       if (Mulligans != 0) hash ^= Mulligans.GetHashCode();
       if (Kept != false) hash ^= Kept.GetHashCode();
       if (Conceded != false) hash ^= Conceded.GetHashCode();
+      if (Automatic != false) hash ^= Automatic.GetHashCode();
       if (_unknownFields != null) {
         hash ^= _unknownFields.GetHashCode();
       }
@@ -3552,6 +3576,10 @@ namespace Mtg.Protocol {
         output.WriteRawTag(56);
         output.WriteBool(Conceded);
       }
+      if (Automatic != false) {
+        output.WriteRawTag(64);
+        output.WriteBool(Automatic);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(output);
       }
@@ -3587,6 +3615,10 @@ namespace Mtg.Protocol {
         output.WriteRawTag(56);
         output.WriteBool(Conceded);
       }
+      if (Automatic != false) {
+        output.WriteRawTag(64);
+        output.WriteBool(Automatic);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(ref output);
       }
@@ -3614,6 +3646,9 @@ namespace Mtg.Protocol {
         size += 1 + 1;
       }
       if (Conceded != false) {
+        size += 1 + 1;
+      }
+      if (Automatic != false) {
         size += 1 + 1;
       }
       if (_unknownFields != null) {
@@ -3646,6 +3681,9 @@ namespace Mtg.Protocol {
       }
       if (other.Conceded != false) {
         Conceded = other.Conceded;
+      }
+      if (other.Automatic != false) {
+        Automatic = other.Automatic;
       }
       _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
     }
@@ -3694,6 +3732,10 @@ namespace Mtg.Protocol {
             Conceded = input.ReadBool();
             break;
           }
+          case 64: {
+            Automatic = input.ReadBool();
+            break;
+          }
         }
       }
     #endif
@@ -3739,6 +3781,10 @@ namespace Mtg.Protocol {
           }
           case 56: {
             Conceded = input.ReadBool();
+            break;
+          }
+          case 64: {
+            Automatic = input.ReadBool();
             break;
           }
         }
@@ -5934,6 +5980,9 @@ namespace Mtg.Protocol {
         case ActionOneofCase.Concede:
           Concede = other.Concede.Clone();
           break;
+        case ActionOneofCase.Announce:
+          Announce = other.Announce.Clone();
+          break;
       }
 
       _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
@@ -6310,6 +6359,18 @@ namespace Mtg.Protocol {
       }
     }
 
+    /// <summary>Field number for the "announce" field.</summary>
+    public const int AnnounceFieldNumber = 31;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::Mtg.Protocol.Announce Announce {
+      get { return actionCase_ == ActionOneofCase.Announce ? (global::Mtg.Protocol.Announce) action_ : null; }
+      set {
+        action_ = value;
+        actionCase_ = value == null ? ActionOneofCase.None : ActionOneofCase.Announce;
+      }
+    }
+
     private object action_;
     /// <summary>Enum of possible cases for the "action" oneof.</summary>
     public enum ActionOneofCase {
@@ -6343,6 +6404,7 @@ namespace Mtg.Protocol {
       DeclareBlockers = 28,
       MarkDamage = 29,
       Concede = 30,
+      Announce = 31,
     }
     private ActionOneofCase actionCase_ = ActionOneofCase.None;
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -6403,6 +6465,7 @@ namespace Mtg.Protocol {
       if (!object.Equals(DeclareBlockers, other.DeclareBlockers)) return false;
       if (!object.Equals(MarkDamage, other.MarkDamage)) return false;
       if (!object.Equals(Concede, other.Concede)) return false;
+      if (!object.Equals(Announce, other.Announce)) return false;
       if (ActionCase != other.ActionCase) return false;
       return Equals(_unknownFields, other._unknownFields);
     }
@@ -6441,6 +6504,7 @@ namespace Mtg.Protocol {
       if (actionCase_ == ActionOneofCase.DeclareBlockers) hash ^= DeclareBlockers.GetHashCode();
       if (actionCase_ == ActionOneofCase.MarkDamage) hash ^= MarkDamage.GetHashCode();
       if (actionCase_ == ActionOneofCase.Concede) hash ^= Concede.GetHashCode();
+      if (actionCase_ == ActionOneofCase.Announce) hash ^= Announce.GetHashCode();
       hash ^= (int) actionCase_;
       if (_unknownFields != null) {
         hash ^= _unknownFields.GetHashCode();
@@ -6580,6 +6644,10 @@ namespace Mtg.Protocol {
         output.WriteRawTag(242, 1);
         output.WriteMessage(Concede);
       }
+      if (actionCase_ == ActionOneofCase.Announce) {
+        output.WriteRawTag(250, 1);
+        output.WriteMessage(Announce);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(output);
       }
@@ -6710,6 +6778,10 @@ namespace Mtg.Protocol {
         output.WriteRawTag(242, 1);
         output.WriteMessage(Concede);
       }
+      if (actionCase_ == ActionOneofCase.Announce) {
+        output.WriteRawTag(250, 1);
+        output.WriteMessage(Announce);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(ref output);
       }
@@ -6809,6 +6881,9 @@ namespace Mtg.Protocol {
       }
       if (actionCase_ == ActionOneofCase.Concede) {
         size += 2 + pb::CodedOutputStream.ComputeMessageSize(Concede);
+      }
+      if (actionCase_ == ActionOneofCase.Announce) {
+        size += 2 + pb::CodedOutputStream.ComputeMessageSize(Announce);
       }
       if (_unknownFields != null) {
         size += _unknownFields.CalculateSize();
@@ -6999,6 +7074,12 @@ namespace Mtg.Protocol {
             Concede = new global::Mtg.Protocol.Concede();
           }
           Concede.MergeFrom(other.Concede);
+          break;
+        case ActionOneofCase.Announce:
+          if (Announce == null) {
+            Announce = new global::Mtg.Protocol.Announce();
+          }
+          Announce.MergeFrom(other.Announce);
           break;
       }
 
@@ -7286,6 +7367,15 @@ namespace Mtg.Protocol {
             Concede = subBuilder;
             break;
           }
+          case 250: {
+            global::Mtg.Protocol.Announce subBuilder = new global::Mtg.Protocol.Announce();
+            if (actionCase_ == ActionOneofCase.Announce) {
+              subBuilder.MergeFrom(Announce);
+            }
+            input.ReadMessage(subBuilder);
+            Announce = subBuilder;
+            break;
+          }
         }
       }
     #endif
@@ -7568,6 +7658,15 @@ namespace Mtg.Protocol {
             }
             input.ReadMessage(subBuilder);
             Concede = subBuilder;
+            break;
+          }
+          case 250: {
+            global::Mtg.Protocol.Announce subBuilder = new global::Mtg.Protocol.Announce();
+            if (actionCase_ == ActionOneofCase.Announce) {
+              subBuilder.MergeFrom(Announce);
+            }
+            input.ReadMessage(subBuilder);
+            Announce = subBuilder;
             break;
           }
         }
@@ -8245,6 +8344,7 @@ namespace Mtg.Protocol {
       count_ = other.count_;
       to_ = other.to_;
       faceDown_ = other.faceDown_;
+      seat_ = other.seat_;
       _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
     }
 
@@ -8290,6 +8390,23 @@ namespace Mtg.Protocol {
       }
     }
 
+    /// <summary>Field number for the "seat" field.</summary>
+    public const int SeatFieldNumber = 4;
+    private uint seat_;
+    /**
+     * <summary>
+     *  Whose library. 0: one's own. Otherwise that of an automatic player, such as to deal it damage.
+     * </summary>
+     */
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public uint Seat {
+      get { return seat_; }
+      set {
+        seat_ = value;
+      }
+    }
+
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public override bool Equals(object other) {
@@ -8308,6 +8425,7 @@ namespace Mtg.Protocol {
       if (Count != other.Count) return false;
       if (To != other.To) return false;
       if (FaceDown != other.FaceDown) return false;
+      if (Seat != other.Seat) return false;
       return Equals(_unknownFields, other._unknownFields);
     }
 
@@ -8318,6 +8436,7 @@ namespace Mtg.Protocol {
       if (Count != 0) hash ^= Count.GetHashCode();
       if (To != global::Mtg.Protocol.Zone.Unspecified) hash ^= To.GetHashCode();
       if (FaceDown != false) hash ^= FaceDown.GetHashCode();
+      if (Seat != 0) hash ^= Seat.GetHashCode();
       if (_unknownFields != null) {
         hash ^= _unknownFields.GetHashCode();
       }
@@ -8348,6 +8467,10 @@ namespace Mtg.Protocol {
         output.WriteRawTag(24);
         output.WriteBool(FaceDown);
       }
+      if (Seat != 0) {
+        output.WriteRawTag(32);
+        output.WriteUInt32(Seat);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(output);
       }
@@ -8370,6 +8493,10 @@ namespace Mtg.Protocol {
         output.WriteRawTag(24);
         output.WriteBool(FaceDown);
       }
+      if (Seat != 0) {
+        output.WriteRawTag(32);
+        output.WriteUInt32(Seat);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(ref output);
       }
@@ -8388,6 +8515,9 @@ namespace Mtg.Protocol {
       }
       if (FaceDown != false) {
         size += 1 + 1;
+      }
+      if (Seat != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeUInt32Size(Seat);
       }
       if (_unknownFields != null) {
         size += _unknownFields.CalculateSize();
@@ -8409,6 +8539,9 @@ namespace Mtg.Protocol {
       }
       if (other.FaceDown != false) {
         FaceDown = other.FaceDown;
+      }
+      if (other.Seat != 0) {
+        Seat = other.Seat;
       }
       _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
     }
@@ -8441,6 +8574,10 @@ namespace Mtg.Protocol {
             FaceDown = input.ReadBool();
             break;
           }
+          case 32: {
+            Seat = input.ReadUInt32();
+            break;
+          }
         }
       }
     #endif
@@ -8470,6 +8607,10 @@ namespace Mtg.Protocol {
           }
           case 24: {
             FaceDown = input.ReadBool();
+            break;
+          }
+          case 32: {
+            Seat = input.ReadUInt32();
             break;
           }
         }
@@ -14488,6 +14629,210 @@ namespace Mtg.Protocol {
 
   }
 
+  /**
+   * <summary>
+   *  By an automatic player only: what it is about to do and why, in codes separated by spaces, such as
+   *  "ease fast-loss". The clients have the words.
+   * </summary>
+   */
+  [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
+  public sealed partial class Announce : pb::IMessage<Announce>
+  #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      , pb::IBufferMessage
+  #endif
+  {
+    private static readonly pb::MessageParser<Announce> _parser = new pb::MessageParser<Announce>(() => new Announce());
+    private pb::UnknownFieldSet _unknownFields;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pb::MessageParser<Announce> Parser { get { return _parser; } }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pbr::MessageDescriptor Descriptor {
+      get { return global::Mtg.Protocol.GameReflection.Descriptor.MessageTypes[47]; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    pbr::MessageDescriptor pb::IMessage.Descriptor {
+      get { return Descriptor; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public Announce() {
+      OnConstruction();
+    }
+
+    partial void OnConstruction();
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public Announce(Announce other) : this() {
+      text_ = other.text_;
+      _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public Announce Clone() {
+      return new Announce(this);
+    }
+
+    /// <summary>Field number for the "text" field.</summary>
+    public const int TextFieldNumber = 1;
+    private string text_ = "";
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string Text {
+      get { return text_; }
+      set {
+        text_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override bool Equals(object other) {
+      return Equals(other as Announce);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Equals(Announce other) {
+      if (ReferenceEquals(other, null)) {
+        return false;
+      }
+      if (ReferenceEquals(other, this)) {
+        return true;
+      }
+      if (Text != other.Text) return false;
+      return Equals(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override int GetHashCode() {
+      int hash = 1;
+      if (Text.Length != 0) hash ^= Text.GetHashCode();
+      if (_unknownFields != null) {
+        hash ^= _unknownFields.GetHashCode();
+      }
+      return hash;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override string ToString() {
+      return pb::JsonFormatter.ToDiagnosticString(this);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void WriteTo(pb::CodedOutputStream output) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      output.WriteRawMessage(this);
+    #else
+      if (Text.Length != 0) {
+        output.WriteRawTag(10);
+        output.WriteString(Text);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(output);
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalWriteTo(ref pb::WriteContext output) {
+      if (Text.Length != 0) {
+        output.WriteRawTag(10);
+        output.WriteString(Text);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(ref output);
+      }
+    }
+    #endif
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int CalculateSize() {
+      int size = 0;
+      if (Text.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(Text);
+      }
+      if (_unknownFields != null) {
+        size += _unknownFields.CalculateSize();
+      }
+      return size;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(Announce other) {
+      if (other == null) {
+        return;
+      }
+      if (other.Text.Length != 0) {
+        Text = other.Text;
+      }
+      _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(pb::CodedInputStream input) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      input.ReadRawMessage(this);
+    #else
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
+            break;
+          case 10: {
+            Text = input.ReadString();
+            break;
+          }
+        }
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
+            break;
+          case 10: {
+            Text = input.ReadString();
+            break;
+          }
+        }
+      }
+    }
+    #endif
+
+  }
+
   [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
   public sealed partial class Happened : pb::IMessage<Happened>
   #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
@@ -14503,7 +14848,7 @@ namespace Mtg.Protocol {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Mtg.Protocol.GameReflection.Descriptor.MessageTypes[47]; }
+      get { return global::Mtg.Protocol.GameReflection.Descriptor.MessageTypes[48]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -14595,7 +14940,7 @@ namespace Mtg.Protocol {
     private string text_ = "";
     /**
      * <summary>
-     *  Chat, or kind of counter.
+     *  Chat, kind of counter, or codes of an announcement.
      * </summary>
      */
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -14926,6 +15271,7 @@ namespace Mtg.Protocol {
         [pbr::OriginalName("KIND_BLOCKERS")] Blockers = 25,
         [pbr::OriginalName("KIND_DAMAGE")] Damage = 26,
         [pbr::OriginalName("KIND_CONCEDE")] Concede = 27,
+        [pbr::OriginalName("KIND_ANNOUNCE")] Announce = 28,
       }
 
     }
@@ -14953,7 +15299,7 @@ namespace Mtg.Protocol {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Mtg.Protocol.GameReflection.Descriptor.MessageTypes[48]; }
+      get { return global::Mtg.Protocol.GameReflection.Descriptor.MessageTypes[49]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]

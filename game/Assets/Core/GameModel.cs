@@ -24,6 +24,40 @@ namespace Mtg.Core
         public IReadOnlyCollection<Object> Objects => objects.Values;
         public Player Me => Player(You);
         public bool MyTurn => View.Turn.Active == You;
+        /// The horde, played by the server against all the players together. Null in a game without it.
+        public Player Horde => View.Players.FirstOrDefault(p => p.Automatic);
+        /// Against the horde, the players win together.
+        public bool Won => View.Outcome.Winner is var w && w != 0 && (w == You || (Horde != null && w != Horde.Seat));
+
+        uint facing;
+        /// The player whose side is shown opposite: the horde or the first of the others, unless chosen.
+        public uint Facing
+        {
+            get => facing != 0 ? facing : Horde?.Seat ?? View.Players.FirstOrDefault(p => p.Seat != You)?.Seat ?? 0;
+            set => facing = value;
+        }
+
+        /// Whether the reader may act on a card. The players move the cards of the horde.
+        public bool Mine(Object o) => o.Owner == You || o.Controller == You || Player(o.Controller).Automatic || Player(o.Owner).Automatic;
+
+        /// What the attackers nobody blocks deal to the reader.
+        public int Damage
+        {
+            get
+            {
+                var blocked = new HashSet<uint>(objects.Values.Select(o => o.Blocking));
+                return objects.Values.Where(o => o.Attacking == You && !blocked.Contains(o.Id)).Sum(Power);
+            }
+        }
+
+        static int Power(Object o)
+        {
+            int.TryParse(o.Card?.Power, out var n);
+            foreach (var c in o.Counters)
+                if (c.Key == "+1/+1") n += c.Value;
+                else if (c.Key == "-1/-1") n -= c.Value;
+            return Math.Max(0, n);
+        }
 
         public void Load(Snapshot s)
         {
@@ -69,7 +103,7 @@ namespace Mtg.Core
             return View.Zones.FirstOrDefault(z => z.Seat == seat && z.Zone == zone) ?? new ZoneView { Seat = seat, Zone = zone };
         }
 
-        /// The players still in the game, other than the reader.
-        public IEnumerable<Player> Others => View.Players.Where(p => p.Seat != You && !p.Conceded);
+        /// The opponents still in the game: only the horde if there is one.
+        public IEnumerable<Player> Others => View.Players.Where(p => p.Seat != You && !p.Conceded && (Horde == null || p.Automatic));
     }
 }

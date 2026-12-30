@@ -12,7 +12,21 @@ La commande demande deux fois le mot de passe (10 a 200 caracteres), sans l'affi
 
 Tous les comptes ont les memes droits: il n'y a pas de role administrateur. L'administration se fait par ces commandes.
 
-## Changer un mot de passe oublie
+## Changer son mot de passe
+
+Dans l'application: Parametres, puis "Changer de mot de passe". Il faut le mot de passe actuel.
+
+## Mot de passe oublie
+
+Le serveur n'envoie pas d'e-mail. Il cree un code, a donner a la personne:
+
+```sh
+docker compose exec api /api user reset toi@exemple.fr
+```
+
+Elle le saisit dans l'application, sur l'ecran de connexion, avec "Mot de passe oublie ?", et choisit son nouveau mot de passe. Le code marche une seule fois, pendant 24 heures; en creer un autre annule le precedent. Avant de le donner, s'assurer que la demande vient bien de cette personne.
+
+Sans passer par l'application, choisir directement le nouveau mot de passe:
 
 ```sh
 docker compose exec api /api user password toi@exemple.fr

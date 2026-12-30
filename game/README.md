@@ -8,7 +8,7 @@ Written and compiled against the reference assemblies of Unity, **never run in U
 
 ## First run
 
-1. Install Unity 6000.3.31f1 with Unity Hub (add Android Build Support for a tablet).
+1. Install Unity 6000.7.1f1 with Unity Hub (add Android Build Support for a tablet).
 2. `./plugins.sh`: fetches the Protobuf libraries, which are not committed.
 3. Open this folder in Unity Hub, open or create any scene, press Play: the code makes everything.
 4. Log in with the address of the server and an account that has a deck.
@@ -30,6 +30,8 @@ After the first opening, commit what Unity adds: the `.meta` files, `Packages/pa
 ## Playing
 
 Touch a card for its actions, touch it twice to tap it, or drag it: battlefield, hand, or a pile on the right. Touch your library to draw, search or shuffle, and a graveyard or an exile to open it. "More" has the messages, dice, tokens and concede. The server does not check the rules of Magic: the players do.
+
+Against the Horde, choose the number of players when creating the game; alone, it starts at once. The library of the Horde is its life: it counts your unblocked attackers itself in the damage step, and touching its library removes cards by hand. Press "Pass" to let it go on. You move its dead creatures yourself. With partners, "See" shows another side of the table.
 
 ## Code
 

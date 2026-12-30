@@ -1,4 +1,5 @@
-package main
+// Package robot is a very simple player, for the tests and to try a game client alone.
+package robot
 
 import (
 	"strconv"
@@ -7,28 +8,30 @@ import (
 	pb "github.com/acarteron/mtg/server/internal/gamepb"
 )
 
-// player decides what a very simple opponent does: a land, the creatures it can pay, and attack with
+// Player decides what to do: a land, the creatures it can pay, and attack with
 // everything. It never blocks, and ignores the text of the cards.
-type player struct {
+type Player struct {
 	seat uint32
 	// Turns when these things were last done.
 	drew, landed, attacked, hurt uint32
 	// Creatures that were there when the turn started.
 	turn  uint32
 	ready map[uint32]bool
-	// The other player has passed since the last change of phase.
-	passed bool
+	// Those who have passed since the last change of phase.
+	passed map[uint32]bool
 	// Phase in which it last passed itself.
 	saidPass pb.Phase
 	// Card whose cost was just paid.
 	paid uint32
+	// Card of the horde it last let through.
+	seen uint32
 }
 
-func newPlayer(seat uint32) *player { return &player{seat: seat} }
+func New(seat uint32) *Player { return &Player{seat: seat, passed: map[uint32]bool{}} }
 
-func (p *player) see(e *pb.Event) {
-	if e.Actor != p.seat && e.Happened.GetKind() == pb.Happened_KIND_PASS {
-		p.passed = true
+func (p *Player) See(e *pb.Event) {
+	if e.GetActor() != p.seat && e.GetHappened().GetKind() == pb.Happened_KIND_PASS {
+		p.passed[e.Actor] = true
 	}
 }
 
@@ -36,14 +39,18 @@ func setPhase(phase pb.Phase) *pb.Command {
 	return &pb.Command{Action: &pb.Command_SetPhase{SetPhase: &pb.SetPhase{Phase: phase}}}
 }
 func concede() *pb.Command { return &pb.Command{Action: &pb.Command_Concede{Concede: &pb.Concede{}}} }
+func pass() *pb.Command    { return &pb.Command{Action: &pb.Command_Pass{Pass: &pb.Pass{}}} }
 func endTurn() *pb.Command { return &pb.Command{Action: &pb.Command_EndTurn{EndTurn: &pb.EndTurn{}}} }
 
-// next is the next thing to do, or nil to wait for the other player.
-func (p *player) next(v *pb.View) *pb.Command {
+// Next is the next thing to do, or nil to wait for the other player.
+func (p *Player) Next(v *pb.View) *pb.Command {
 	if v.Outcome.GetFinished() {
 		return nil
 	}
 	self := v.Players[p.seat-1]
+	if self.Conceded {
+		return nil
+	}
 	if self.Life <= 0 {
 		return concede()
 	}
@@ -57,7 +64,8 @@ func (p *player) next(v *pb.View) *pb.Command {
 	}
 	if p.turn != v.Turn.Number {
 		// What is there when the turn starts may attack.
-		p.turn, p.ready, p.passed, p.saidPass = v.Turn.Number, map[uint32]bool{}, false, 0
+		p.turn, p.ready, p.saidPass = v.Turn.Number, map[uint32]bool{}, 0
+		clear(p.passed)
 		for _, o := range p.mine(v, pb.Zone_ZONE_BATTLEFIELD, "Creature") {
 			p.ready[o.Id] = true
 		}
@@ -68,8 +76,15 @@ func (p *player) next(v *pb.View) *pb.Command {
 	return p.play(v)
 }
 
-func (p *player) defend(v *pb.View) *pb.Command {
+func (p *Player) defend(v *pb.View) *pb.Command {
 	phase := v.Turn.Phase
+	// The horde waits for each player to let its cards through.
+	for _, o := range v.Objects {
+		if o.Zone == pb.Zone_ZONE_STACK && v.Players[o.Controller-1].Automatic && p.seen != o.Id {
+			p.seen = o.Id
+			return pass()
+		}
+	}
 	if phase != pb.Phase_PHASE_BLOCKERS && phase != pb.Phase_PHASE_DAMAGE {
 		return nil
 	}
@@ -83,11 +98,33 @@ func (p *player) defend(v *pb.View) *pb.Command {
 		return nil
 	}
 	p.saidPass = phase
-	return &pb.Command{Action: &pb.Command_Pass{Pass: &pb.Pass{}}}
+	return pass()
+}
+
+// enemy is the horde if there is one, else the next player still there.
+func (p *Player) enemy(v *pb.View) (seat uint32) {
+	for _, other := range v.Players {
+		if other.Automatic {
+			return other.Seat
+		}
+		if other.Seat != p.seat && !other.Conceded && seat == 0 {
+			seat = other.Seat
+		}
+	}
+	return seat
+}
+
+func (p *Player) allPassed(v *pb.View) bool {
+	for _, other := range v.Players {
+		if other.Seat != p.seat && !other.Conceded && !p.passed[other.Seat] {
+			return false
+		}
+	}
+	return true
 }
 
 // damage of the attackers nobody blocks.
-func (p *player) damage(v *pb.View) (total int32) {
+func (p *Player) damage(v *pb.View) (total int32) {
 	blocked := map[uint32]bool{}
 	for _, o := range v.Objects {
 		blocked[o.Blocking] = true
@@ -100,7 +137,7 @@ func (p *player) damage(v *pb.View) (total int32) {
 	return total
 }
 
-func (p *player) play(v *pb.View) *pb.Command {
+func (p *Player) play(v *pb.View) *pb.Command {
 	switch v.Turn.Phase {
 	case pb.Phase_PHASE_UNTAP, pb.Phase_PHASE_UPKEEP:
 		for _, o := range p.mine(v, pb.Zone_ZONE_BATTLEFIELD, "") {
@@ -128,16 +165,16 @@ func (p *player) play(v *pb.View) *pb.Command {
 	case pb.Phase_PHASE_ATTACKERS:
 		return p.attack(v)
 	case pb.Phase_PHASE_BLOCKERS:
-		if !p.passed {
+		if !p.allPassed(v) {
 			return nil
 		}
-		p.passed = false
+		clear(p.passed)
 		return setPhase(pb.Phase_PHASE_DAMAGE)
 	case pb.Phase_PHASE_DAMAGE:
-		if !p.passed {
+		if !p.allPassed(v) {
 			return nil
 		}
-		p.passed = false
+		clear(p.passed)
 		return setPhase(pb.Phase_PHASE_END)
 	default:
 		if cards := p.mine(v, pb.Zone_ZONE_HAND, ""); len(cards) > 7 {
@@ -147,7 +184,7 @@ func (p *player) play(v *pb.View) *pb.Command {
 	}
 }
 
-func (p *player) playCard(v *pb.View) *pb.Command {
+func (p *Player) playCard(v *pb.View) *pb.Command {
 	lands := p.mine(v, pb.Zone_ZONE_BATTLEFIELD, "Land")
 	if hand := p.mine(v, pb.Zone_ZONE_HAND, "Land"); len(hand) > 0 && p.landed != p.turn {
 		p.landed = p.turn
@@ -173,7 +210,8 @@ func (p *player) playCard(v *pb.View) *pb.Command {
 	return nil
 }
 
-func (p *player) attack(v *pb.View) *pb.Command {
+func (p *Player) attack(v *pb.View) *pb.Command {
+	target := p.enemy(v)
 	var attackers []*pb.Attacker
 	var untapped []uint32
 	for _, o := range p.mine(v, pb.Zone_ZONE_BATTLEFIELD, "Creature") {
@@ -181,7 +219,7 @@ func (p *player) attack(v *pb.View) *pb.Command {
 			untapped = append(untapped, o.Id)
 		}
 		if p.ready[o.Id] && !o.Tapped && power(o) > 0 {
-			attackers = append(attackers, &pb.Attacker{Id: o.Id, Seat: 3 - p.seat})
+			attackers = append(attackers, &pb.Attacker{Id: o.Id, Seat: target})
 		}
 	}
 	if p.attacked != p.turn {
@@ -194,12 +232,12 @@ func (p *player) attack(v *pb.View) *pb.Command {
 	if len(untapped) > 0 {
 		return &pb.Command{Action: &pb.Command_Tap{Tap: &pb.Tap{Ids: untapped, Tapped: true}}}
 	}
-	p.passed = false
+	clear(p.passed)
 	return setPhase(pb.Phase_PHASE_BLOCKERS)
 }
 
 // mine lists the cards of a zone whose type contains `kind`.
-func (p *player) mine(v *pb.View, zone pb.Zone, kind string) (out []*pb.Object) {
+func (p *Player) mine(v *pb.View, zone pb.Zone, kind string) (out []*pb.Object) {
 	for _, o := range v.Objects {
 		if o.Controller == p.seat && o.Zone == zone && o.Card != nil && strings.Contains(o.Card.TypeLine, kind) {
 			out = append(out, o)

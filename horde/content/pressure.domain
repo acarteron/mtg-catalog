@@ -1,0 +1,10 @@
+# What Thalweg watches, once per turn of the horde. Everything goes from 0 to 1.
+
+# Life the players have lost since the start.
+marker danger weight 0.5
+# Life lost since the last turn of the horde.
+marker loss weight 0.3
+# How much stronger the creatures of the horde are, against the starting life.
+marker overrun weight 0.2
+
+window 8

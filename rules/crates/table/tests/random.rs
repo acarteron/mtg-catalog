@@ -27,7 +27,10 @@ fn any(d: &mut Dice, v: &View, seat: u32) -> A {
     let mine: Vec<u32> = v
         .objects
         .iter()
-        .filter(|o| o.controller == seat || o.owner == seat)
+        .filter(|o| {
+            let theirs = |s: u32| s == seat || v.players[s as usize - 1].automatic;
+            theirs(o.controller) || theirs(o.owner)
+        })
         .map(|o| o.id)
         .collect();
     let field: Vec<u32> = v
@@ -63,6 +66,7 @@ fn any(d: &mut Dice, v: &View, seat: u32) -> A {
             count: 1 + d.below(3) as u32,
             to: [GRAVE, EXILE, FIELD, HAND][d.below(4)],
             face_down,
+            seat: [0, 0, 3 - seat][d.below(3)],
         }),
         11 => A::Shuffle(Shuffle {}),
         12 => A::Tap(Tap {
@@ -143,7 +147,9 @@ fn play_games(games: impl Iterator<Item = u64>) -> u64 {
     let mut accepted = 0;
     for game in games {
         let mut d = Dice(game);
-        let mut t = start();
+        let mut s = setup(40, Mulligan::London);
+        s.seats[1].automatic = game % 3 == 0;
+        let mut t = Table::new(&s).unwrap();
         let mut clients = [t.view(1), t.view(2)];
         for step in 0..150 {
             let seat = 1 + d.below(2) as u32;
