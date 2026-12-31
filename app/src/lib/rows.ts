@@ -3,7 +3,13 @@ import type { Card, Condition, Finish, Item, Price } from '@/api/client';
 /** What the list needs from a line. The whole card would make the local copy several times larger. */
 export type Row = {
   id: string;
-  /** Null if Scryfall withdrew the card. */
+  scryfallId: string;
+  /** The card whatever its edition. Empty, as what follows, if Scryfall withdrew it. */
+  oracleId: string;
+  typeLine: string;
+  /** Cost of the front face. */
+  mana: string;
+  /** Null for a withdrawn card. */
   name: string | null;
   englishName: string;
   set: string;
@@ -49,12 +55,18 @@ export const cardText = (c: Card): FaceText[] =>
     loyalty: f.loyalty,
   }));
 
+export const manaOf = (c: Card): string => c.mana_cost || (c.faces[0]?.mana_cost ?? '');
+
 export const cardImages = (c: Card) => c.images ?? c.faces[0]?.images ?? null;
 
 export function toRow(i: Item): Row {
   const c = i.card;
   return {
     id: i.id,
+    scryfallId: i.scryfall_id,
+    oracleId: c?.oracle_id ?? '',
+    typeLine: c?.type_line ?? '',
+    mana: c ? manaOf(c) : '',
     name: c && cardName(c),
     englishName: c?.name ?? '',
     set: c?.set ?? '',
@@ -75,4 +87,28 @@ const fold = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').to
 export function matches(row: Row, query: string): boolean {
   const q = fold(query.trim());
   return fold(`${row.name ?? ''}\n${row.englishName}\n${row.setName}\n${row.set}`).includes(q);
+}
+
+export const colors = ['W', 'U', 'B', 'R', 'G', 'C'] as const;
+export type Color = (typeof colors)[number];
+
+/** By what is paid for the card. C: no color at all, as lands. */
+export const hasColor = (mana: string, color: Color): boolean => (color === 'C' ? !/[WUBRG]/.test(mana) : mana.includes(color));
+
+/** What a deck can be made with: one row for each printing, whatever the condition or the finish. */
+export function printings(rows: Row[]): Row[] {
+  const all = new Map<string, Row>();
+  for (const r of rows) {
+    if (r.name === null) continue;
+    const same = all.get(r.scryfallId);
+    all.set(r.scryfallId, same ? { ...same, quantity: same.quantity + r.quantity } : r);
+  }
+  return [...all.values()].sort((a, b) => a.name!.localeCompare(b.name!));
+}
+
+/** Copies of each card, by oracle id: any edition does for a deck. */
+export function copiesByCard(rows: Row[]): Map<string, number> {
+  const all = new Map<string, number>();
+  for (const r of rows) all.set(r.oracleId, (all.get(r.oracleId) ?? 0) + r.quantity);
+  return all;
 }

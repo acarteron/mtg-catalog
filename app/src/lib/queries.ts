@@ -76,13 +76,13 @@ export const useRemove = (id: string) =>
 
 // The local copy of the collection, to read it without the server.
 
-type Copy = { version: 1; email: string; at: number; rows: Row[]; value?: Value };
+type Copy = { version: 2; email: string; at: number; rows: Row[]; value?: Value };
 
 /** Puts the copy in the cache, then keeps it up to date until the returned function is called. */
 export async function openCopy(email: string): Promise<() => Promise<void>> {
   try {
     const copy = JSON.parse((await readCopy()) ?? 'null') as Copy | null;
-    if (copy?.version === 1 && copy.email === email) {
+    if (copy?.version === 2 && copy.email === email) {
       queryClient.setQueryData(collectionKey, copy.rows, { updatedAt: copy.at });
       if (copy.value) queryClient.setQueryData(valueKey, copy.value, { updatedAt: copy.at });
       // However recent, a copy only stands in until the server answers.
@@ -98,7 +98,7 @@ export async function openCopy(email: string): Promise<() => Promise<void>> {
     timer = undefined;
     const rows = queryClient.getQueryState<Row[]>(collectionKey);
     if (!rows?.data) return;
-    const copy: Copy = { version: 1, email, at: rows.dataUpdatedAt, rows: rows.data, value: queryClient.getQueryData(valueKey) };
+    const copy: Copy = { version: 2, email, at: rows.dataUpdatedAt, rows: rows.data, value: queryClient.getQueryData(valueKey) };
     // Without a copy (storage full, private browsing), the app works, but only online.
     writing = writing.then(() => writeCopy(JSON.stringify(copy))).catch(() => {});
   };

@@ -367,7 +367,7 @@ describe('detail', () => {
   };
 
   test('a recent local copy does not hide what the server has', async () => {
-    const old = { version: 1, email: 'a@example.com', at: Date.now(), rows: [toRow(item({ quantity: 1 }))] };
+    const old = { version: 2, email: 'a@example.com', at: Date.now(), rows: [toRow(item({ quantity: 1 }))] };
     await writeCopy(JSON.stringify(old));
     await start();
     await waitFor(() => expect(screen.getByLabelText('Quantité').props.value).toBe('2'));

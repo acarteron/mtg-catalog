@@ -334,6 +334,7 @@ Resultat: vues coherentes des deux cotes (information cachee masquee), reprise c
 #### U5 - Deck builder
 - Recherche carte, ajout au deck, changement quantites/board.
 - Affichage stats (mana/types/couleurs/valeur estimee).
+- Depuis la collection: nouveau deck ou deck existant, une ligne par impression, emplacement choisi, filtres, cartes manquantes signalees sauf terrains de base.
 - Carte selectionnee: image, type, cout, texte, force et endurance ou loyaute, edition, dans la langue de la carte.
 
 #### U6 - Table de jeu
