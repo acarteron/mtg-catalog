@@ -1,4 +1,5 @@
 import type { Board, Condition, DeckProblem, ErrorCode, Finish, Format, Price } from '@/api/client';
+import type { Color } from './rows';
 
 const fr = {
   // Settings
@@ -138,6 +139,20 @@ const fr = {
   or: 'ou',
   // Decks
   decks: 'Mes decks',
+  build: 'Construire un deck',
+  pickDeck: 'Choisis le deck à compléter avec tes cartes, ou crées-en un.',
+  fromCollection: 'Depuis ma collection',
+  seeDeck: 'Voir le deck',
+  editCard: 'Modifier ou supprimer',
+  filters: 'Type et couleur',
+  clearFilters: 'Effacer les filtres',
+  cardType: 'Type',
+  color: 'Couleur',
+  allTypes: 'Tous',
+  allColors: 'Toutes',
+  colors: { W: 'Blanc', U: 'Bleu', B: 'Noir', R: 'Rouge', G: 'Vert', C: 'Incolore' } as Record<Color, string>,
+  owned: (owned: number, needed: number) =>
+    !owned ? 'Pas dans ta collection' : needed > owned ? `Tu en as ${owned}, le deck en demande ${needed}` : `Tu en as ${owned}`,
   deck: 'Deck',
   newDeck: 'Nouveau deck',
   noDeck: "Tu n'as pas encore de deck.",
@@ -347,6 +362,20 @@ const en: typeof fr = {
   },
   or: 'or',
   decks: 'My decks',
+  build: 'Build a deck',
+  pickDeck: 'Choose the deck to fill with your cards, or make one.',
+  fromCollection: 'From my collection',
+  seeDeck: 'See the deck',
+  editCard: 'Change or remove',
+  filters: 'Type and color',
+  clearFilters: 'Clear the filters',
+  cardType: 'Type',
+  color: 'Color',
+  allTypes: 'All',
+  allColors: 'Any',
+  colors: { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green', C: 'Colorless' },
+  owned: (owned, needed) =>
+    !owned ? 'Not in your collection' : needed > owned ? `You have ${owned}, the deck needs ${needed}` : `You have ${owned}`,
   deck: 'Deck',
   newDeck: 'New deck',
   noDeck: 'You have no deck yet.',

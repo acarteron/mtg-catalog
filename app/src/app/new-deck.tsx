@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
@@ -9,7 +9,9 @@ import { useCreateDeck } from '@/lib/queries';
 import { useSettings } from '@/lib/settings';
 import { Button, Choice, Field, Notice, optionsOf, styles } from '@/ui/kit';
 
+/** Makes a deck, from a list if there is one. With `build`, it is then filled from the collection. */
 export default function NewDeck() {
+  const { build } = useLocalSearchParams<{ build?: string }>();
   const { t, cardLanguage } = useSettings();
   const [name, setName] = useState('');
   const [format, setFormat] = useState<Format>('casual');
@@ -25,7 +27,7 @@ export default function NewDeck() {
     if (key.current.body !== body) key.current = { body, key: newKey() };
     create.mutate(
       { content, key: key.current.key },
-      { onSuccess: (deck) => router.replace({ pathname: '/deck/[id]', params: { id: deck.id } }) },
+      { onSuccess: (deck) => router.replace({ pathname: build ? '/build/[id]' : '/deck/[id]', params: { id: deck.id } }) },
     );
   };
   const entries = (found: NonNullable<typeof read.data>) =>
@@ -45,17 +47,19 @@ export default function NewDeck() {
         <Field label={t.deckName} value={name} onChangeText={setName} maxLength={100} />
         {nameMissing ? <Notice danger>{t.nameMissing}</Notice> : null}
         <Choice label={t.format} value={format} options={optionsOf(t.formats)} onChange={setFormat} />
-        <Field
-          label={t.list}
-          hint={t.listHint}
-          value={list}
-          onChangeText={(text) => {
-            setList(text);
-            read.reset();
-          }}
-          multiline
-          maxLength={60000}
-        />
+        {build ? null : (
+          <Field
+            label={t.list}
+            hint={t.listHint}
+            value={list}
+            onChangeText={(text) => {
+              setList(text);
+              read.reset();
+            }}
+            multiline
+            maxLength={60000}
+          />
+        )}
         {error ? <Notice danger>{t.errors[codeOf(error)]}</Notice> : null}
         {unknown.length ? <Notice danger>{t.unknownLines(unknown)}</Notice> : null}
         <View style={styles.line}>

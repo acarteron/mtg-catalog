@@ -1,5 +1,5 @@
 import { type Board, type Card, codeOf, type Deck, type DeckContent, type ErrorCode } from '@/api/client';
-import { cardImages, cardName } from './rows';
+import { cardImages, cardName, manaOf } from './rows';
 
 export type Content = DeckContent;
 export const boards: Board[] = ['commander', 'main', 'side', 'maybe'];
@@ -24,6 +24,26 @@ export function moveCopies(c: Content, id: string, from: Board, to: Board): Cont
   if (!moved || from === to) return c;
   return addCopies(addCopies(c, id, from, -moved.quantity), id, to, moved.quantity);
 }
+
+export const copiesOf = (c: Content, id: string, board: Board): number =>
+  c.cards.find((e) => e.scryfall_id === id && e.board === board)?.quantity ?? 0;
+
+/** Cards to play with: neither the sideboard nor the ideas. */
+export const sizeOf = (c: Content): number =>
+  c.cards.reduce((n, e) => n + (e.board === 'main' || e.board === 'commander' ? e.quantity : 0), 0);
+
+/** Copies the deck needs of each card, by oracle id. Ideas are not counted. */
+export function neededByCard(c: Content, oracleOf: (id: string) => string | undefined): Map<string, number> {
+  const all = new Map<string, number>();
+  for (const e of c.cards) {
+    const oracle = oracleOf(e.scryfall_id);
+    if (oracle && e.board !== 'maybe') all.set(oracle, (all.get(oracle) ?? 0) + e.quantity);
+  }
+  return all;
+}
+
+/** Few people count their basic lands: a deck never misses any. */
+export const isBasic = (typeLine: string): boolean => typeLine.startsWith('Basic ');
 
 /**
  * Shows the changes to a deck at once, and saves them one after the other. The server refuses a
@@ -91,7 +111,7 @@ export type Face = { name: string; type: string; mana: string; image: string | n
 export const faceOf = (c: Card): Face => ({
   name: cardName(c),
   type: typeOf(c.type_line),
-  mana: c.mana_cost || (c.faces[0]?.mana_cost ?? ''),
+  mana: manaOf(c),
   image: cardImages(c)?.small ?? null,
 });
 

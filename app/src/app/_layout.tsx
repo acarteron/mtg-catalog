@@ -44,6 +44,7 @@ function Screens() {
           <Stack.Screen name="add" options={{ title: t.addCard }} />
           <Stack.Screen name="decks" options={{ title: t.decks }} />
           <Stack.Screen name="new-deck" options={{ title: t.newDeck }} />
+          <Stack.Screen name="build/[id]" options={{ title: t.build }} />
           <Stack.Screen name="deck/[id]" options={{ title: t.deck }} />
           <Stack.Screen name="card/[id]" options={{ title: t.detail }} />
           <Stack.Screen name="password" options={{ title: t.changePassword }} />

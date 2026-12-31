@@ -1,36 +1,22 @@
 import { useMutation } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { ActivityIndicator, Pressable, SectionList, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { SectionList, View } from 'react-native';
 
 import { api, type Board, type Card, codeOf } from '@/api/client';
-import { addCopies, boards, type DeckEditor, type Face, faceOf, moveCopies, typeOf, typeOrder } from '@/lib/decks';
-import { useDeck, useRemoveDeck } from '@/lib/queries';
-import { cardImages, cardName } from '@/lib/rows';
+import { addCopies, boards, type DeckEditor, type Face, faceOf, isBasic, moveCopies, neededByCard, sizeOf, typeOf, typeOrder } from '@/lib/decks';
+import { useCollection, useRemoveDeck } from '@/lib/queries';
+import { cardName, copiesByCard } from '@/lib/rows';
 import { useTexts } from '@/lib/settings';
-import { CardText } from '@/ui/card-text';
+import { CardDetails, CardRow, Stepper } from '@/ui/card-row';
 import { Curve } from '@/ui/curve';
-import { Faces } from '@/ui/faces';
 import { FindCard, useFinder } from '@/ui/find-card';
-import { Button, CardImage, Choice, Field, Label, Notice, optionsOf, styles, useTheme } from '@/ui/kit';
+import { Button, CardImage, Choice, Field, Label, Notice, optionsOf, styles } from '@/ui/kit';
+import { DeckError, WithDeck } from '@/ui/with-deck';
 
 export default function DeckScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const t = useTexts();
-  const { editor, query } = useDeck(id);
-  if (editor) return <Editor editor={editor} />;
-  return (
-    <View style={styles.page}>
-      {query.isError ? (
-        <>
-          <Notice danger>{t.errors[codeOf(query.error)]}</Notice>
-          <Button label={t.retry} onPress={() => void query.refetch()} busy={query.isFetching} />
-        </>
-      ) : (
-        <ActivityIndicator accessibilityLabel={t.loading} />
-      )}
-    </View>
-  );
+  return <WithDeck id={id}>{(editor) => <Editor editor={editor} />}</WithDeck>;
 }
 
 type Line = { id: string; quantity: number; board: Board; face: Face | null; card: Card | null };
@@ -48,6 +34,17 @@ function Editor({ editor }: { editor: DeckEditor }) {
   const cards = new Map(deck.cards.map((e) => [e.scryfall_id, e.card]));
   const lines: Line[] = content.cards.map((e) => ({ id: e.scryfall_id, quantity: e.quantity, board: e.board, face: faces[e.scryfall_id] ?? null, card: cards.get(e.scryfall_id) ?? null }));
   lines.sort((a, b) => (a.face?.name ?? '').localeCompare(b.face?.name ?? ''));
+
+  // Said only where the collection does not have enough.
+  const collection = useCollection().data;
+  const copies = useMemo(() => collection && copiesByCard(collection), [collection]);
+  const needed = neededByCard(content, (id) => cards.get(id)?.oracle_id);
+  const owned = ({ card, board }: Line) => {
+    if (!copies || !card || board === 'maybe' || isBasic(card.type_line)) return '';
+    const [has, asked] = [copies.get(card.oracle_id) ?? 0, needed.get(card.oracle_id) ?? 0];
+    return has < asked ? t.owned(has, asked) : '';
+  };
+
   const count = (some: Line[]) => some.reduce((n, l) => n + l.quantity, 0);
 
   const sections: Section[] = boards.flatMap((board) => {
@@ -69,10 +66,10 @@ function Editor({ editor }: { editor: DeckEditor }) {
         </View>
       )}
       renderItem={({ item }) => (
-        <CardLine line={item} editor={editor} open={open === item.board + item.id} onOpen={(o) => setOpen(o ? item.board + item.id : '')} />
+        <CardLine line={item} editor={editor} owned={owned(item)} open={open === item.board + item.id} onOpen={(o) => setOpen(o ? item.board + item.id : '')} />
       )}
       ListHeaderComponent={
-        <Header editor={editor} faces={faces} size={count(lines.filter((l) => l.board === 'main' || l.board === 'commander'))} onNew={(id, face) => setFresh((f) => ({ ...f, [id]: face }))} />
+        <Header editor={editor} faces={faces} size={sizeOf(content)} onNew={(id, face) => setFresh((f) => ({ ...f, [id]: face }))} />
       }
       stickySectionHeadersEnabled={false}
       keyboardShouldPersistTaps="handled"
@@ -85,7 +82,7 @@ type HeaderProps = { editor: DeckEditor; faces: Record<string, Face>; size: numb
 
 function Header({ editor, faces, size, onNew }: HeaderProps) {
   const t = useTexts();
-  const { deck, content, error } = editor;
+  const { deck, content } = editor;
   const [panel, setPanel] = useState<'add' | 'edit' | 'text' | 'remove' | null>(null);
   const toggle = (p: typeof panel) => setPanel(panel === p ? null : p);
   const text = useMutation({ mutationFn: () => api.exportDeck(deck.id) });
@@ -99,14 +96,10 @@ function Header({ editor, faces, size, onNew }: HeaderProps) {
         <Label tone="muted">{[t.formats[content.format], t.cardCount(size), editor.saving ? t.saving : ''].filter(Boolean).join(', ')}</Label>
         <Label tone="muted">{t.deckValue(t.euros(stats.total_eur_cents), stats.estimated_copies, stats.unpriced_copies)}</Label>
       </View>
-      {error ? (
-        <>
-          <Notice danger>{t.errors[error]}</Notice>
-          {error === 'deck_changed' ? null : <Button label={t.retry} onPress={() => void editor.flush()} busy={editor.saving} />}
-        </>
-      ) : null}
+      <DeckError editor={editor} />
       <View style={styles.line}>
-        <Button label={panel === 'add' ? t.closeAdd : t.addToDeck} onPress={() => toggle('add')} />
+        <Button label={t.fromCollection} onPress={() => router.push({ pathname: '/build/[id]', params: { id: deck.id } })} />
+        <Button label={panel === 'add' ? t.closeAdd : t.addToDeck} kind="plain" onPress={() => toggle('add')} />
         <Button label={t.editDeck} kind="plain" onPress={() => toggle('edit')} />
         <Button
           label={t.exportDeck}
@@ -210,54 +203,30 @@ function AddPanel({ editor, onNew }: { editor: DeckEditor; onNew: HeaderProps['o
   );
 }
 
-function CardLine({ line, editor, open, onOpen }: { line: Line; editor: DeckEditor; open: boolean; onOpen: (open: boolean) => void }) {
-  const t = useTexts();
-  const theme = useTheme();
-  const { id, board, face, card } = line;
-  const name = face?.name ?? t.withdrawn;
-  return (
-    <View style={[styles.row, { backgroundColor: theme.surface, borderColor: theme.border, flexWrap: 'wrap' }]}>
-      <Pressable role="button" aria-expanded={open} onPress={() => onOpen(!open)} style={[styles.grow, { flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 44 }]}>
-        <CardImage uri={face?.image} width={36} name="" />
-        <View style={styles.grow}>
-          <Label tone="strong">{name}</Label>
-          {face?.mana ? <CardText>{face.mana}</CardText> : null}
-        </View>
-      </Pressable>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Button label="−" name={t.oneLess(name)} kind="plain" onPress={() => editor.edit((c) => addCopies(c, id, board, -1))} />
-        <Label tone="strong" aria-live="polite">{String(line.quantity)}</Label>
-        <Button label="+" name={t.oneMore(name)} kind="plain" onPress={() => editor.edit((c) => addCopies(c, id, board, 1))} />
-      </View>
-      {open ? (
-        <View style={{ width: '100%', gap: 12 }}>
-          {card ? <Details card={card} /> : null}
-          <Choice
-            label={t.board}
-            value={board}
-            options={boards.map((value) => ({ value, label: t.boards[value] }))}
-            onChange={(to) => {
-              editor.edit((c) => moveCopies(c, id, board, to));
-              onOpen(false);
-            }}
-          />
-        </View>
-      ) : null}
-    </View>
-  );
-}
+type CardLineProps = { line: Line; editor: DeckEditor; owned?: string; open: boolean; onOpen: (open: boolean) => void };
 
-function Details({ card }: { card: Card }) {
+function CardLine({ line, editor, owned = '', open, onOpen }: CardLineProps) {
   const t = useTexts();
-  const name = cardName(card);
+  const { id, board, face, card } = line;
   return (
-    <View style={[styles.line, { alignItems: 'flex-start' }]}>
-      <CardImage uri={cardImages(card)?.normal} width={200} name={name} />
-      <View style={{ gap: 8, flexShrink: 1, flexGrow: 1, flexBasis: 240 }}>
-        {card.name !== name ? <Label tone="muted">{card.name}</Label> : null}
-        <Faces card={card} />
-        <Label tone="muted">{t.printing(card.set_name, card.set, card.collector_number)}</Label>
-      </View>
-    </View>
+    <CardRow
+      image={face?.image}
+      name={face?.name}
+      mana={face?.mana}
+      lines={[owned]}
+      right={<Stepper name={face?.name ?? t.withdrawn} quantity={line.quantity} onStep={(n) => editor.edit((c) => addCopies(c, id, board, n))} />}
+      open={open}
+      onToggle={() => onOpen(!open)}>
+      {card ? <CardDetails card={card} /> : null}
+      <Choice
+        label={t.board}
+        value={board}
+        options={boards.map((value) => ({ value, label: t.boards[value] }))}
+        onChange={(to) => {
+          editor.edit((c) => moveCopies(c, id, board, to));
+          onOpen(false);
+        }}
+      />
+    </CardRow>
   );
 }
