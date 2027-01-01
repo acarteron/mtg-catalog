@@ -26,7 +26,7 @@ Regle centrale: **une carte est comprise en entier ou refusee**. Le moteur ne li
 |---|---|---|
 | `rules/crates/oracle` | lexer, parseur, IR, mesure de couverture | premiere version |
 | `rules/crates/table` | objets, zones, joueurs, melange, evenements, vue par joueur, snapshots, actions de la sandbox; pur, sans I/O | phase 7 |
-| `rules/crates/engine` | par-dessus `table`: tours, priorite, pile, combat, effets; pur, sans I/O | phase 9 |
+| `rules/crates/engine` | par-dessus `table`: tours, priorite, pile, combat, effets; pur, sans I/O | M1 fait |
 | `rules/crates/service` | processus sur socket local, pilote par le serveur Go, pour les deux modes | phase 7 |
 
 ## 3. Ce que la mesure dit
@@ -167,12 +167,24 @@ Chaque jalon suit le test-first et finit sur un critere verifiable.
 | Jalon | Contenu | Critere de sortie |
 |---|---|---|
 | **M0** | parseur, IR, couverture | fait: 35,3 %, tests verts |
-| **M1** | tours, priorite, terrains, mana, creatures sans texte, combat simple, actions basees sur l'etat, evenements proposes | deux bots aleatoires finissent 10 000 parties sans erreur ni invariant viole |
+| **M1** (fait) | tours, priorite, terrains, mana, creatures sans texte, combat simple, actions basees sur l'etat, evenements proposes | deux bots aleatoires finissent 10 000 parties sans erreur ni invariant viole |
 | **M2** | pile, cibles, sorts et capacites activees simples, mots-cles de combat | un deck Pauper choisi se joue en entier |
 | **M3** | capacites declenchees, jetons, marqueurs, derniere information connue | deux decks Pauper differents, resultats conformes a Forge |
 | **M4** | couches completes, auras, equipements, seigneurs | cas d'ecole des couches et des dependances |
 | **M5** | remplacement, prevention, cartes copiees | cas d'ecole de CR 616 |
 | **M6** | decisions dans le service et le protocole, reprise, client | deux humains finissent une partie avec coupure et reprise |
+
+### Ce que M1 a fixe (2027-01-01)
+
+- `Game` contient une `Table`: zones, identifiants, vues par joueur et sauvegarde sont ceux de la sandbox. `table::rules` donne au moteur les gestes elementaires, sans controle.
+- L'entree est `answer(joueur, reponse, graine) -> (partie, evenements)`; `request()` dit qui doit repondre et ce qui est legal. Ces choix legaux sont recalcules depuis l'etat, jamais stockes. Une question nomme des cartes cachees: elle n'est envoyee qu'a son joueur.
+- Tout changement passe par `happen` (evenement propose, remplace, applique, raconte). `replaced` ne remplace rien pour l'instant. Seules exceptions: le melange et le depot des cartes du mulligan.
+- Le moteur lit le texte Oracle anglais fourni a part (`Printed`), pas celui de l'exemplaire, qui peut etre en francais. Le deck est refuse avec le nom et la raison de chaque carte non jouee; la reserve n'est pas controlee.
+- Cartes jouees: creatures sans texte, terrains, artefacts et creatures a `{T}: Add` un seul mana, soit 422 cartes reelles. Couts en mana colore, incolore, generique et hybride a deux couleurs; X, phyrexian, neigeux et `{2/W}` refuses.
+- Paiement automatique: reserve de mana d'abord, puis terrains et artefacts les moins polyvalents, creatures en dernier. Le joueur peut engager ses sources lui-meme avant de lancer.
+- Profils acceptes: `current` et `fdn`. Les autres ordonnent les bloqueurs ou ont un autre mulligan.
+- Regles relues dans la version du 2026-11-06.
+- A faire avec les cartes qui le permettront: priorite pendant le nettoyage (CR 514.3a), ordre des cartes mises ensemble au cimetiere, marqueurs poison.
 
 **Point de decision apres M3**: continuer, ou integrer Forge comme moteur. Si M3 demande beaucoup plus d'effort que M1 et M2 reunis, Forge est la voie raisonnable.
 
