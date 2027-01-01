@@ -1,7 +1,9 @@
-import { type PropsWithChildren, useId } from 'react';
+import { type PropsWithChildren, useId, useState } from 'react';
 import {
   ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, type TextInputProps, type TextProps, useColorScheme, View,
 } from 'react-native';
+
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { picture } from '@/lib/picture';
 
@@ -47,9 +49,9 @@ export function Field({ label, hint, multiline, style, ...rest }: TextInputProps
   );
 }
 
-type ButtonProps = { label: string; /** Said by screen readers, when the label is a sign. */ name?: string; onPress: () => void; busy?: boolean; kind?: 'main' | 'plain' | 'danger' };
+type ButtonProps = { label: string; /** Said by screen readers, when the label is a sign. */ name?: string; onPress: () => void; busy?: boolean; /** For a button that shows or hides something. */ expanded?: boolean; kind?: 'main' | 'plain' | 'danger' };
 
-export function Button({ label, name = label, onPress, busy = false, kind = 'main' }: ButtonProps) {
+export function Button({ label, name = label, onPress, busy = false, expanded, kind = 'main' }: ButtonProps) {
   const t = useTheme();
   const main = kind === 'main';
   const color = main ? t.onAccent : kind === 'danger' ? t.danger : t.accent;
@@ -57,7 +59,8 @@ export function Button({ label, name = label, onPress, busy = false, kind = 'mai
     <Pressable
       role="button"
       accessibilityLabel={name}
-      accessibilityState={{ disabled: busy, busy }}
+      aria-expanded={expanded}
+      accessibilityState={{ disabled: busy, busy, expanded }}
       disabled={busy}
       onPress={onPress}
       style={({ pressed }) => [
@@ -71,18 +74,22 @@ export function Button({ label, name = label, onPress, busy = false, kind = 'mai
 
 type ChoiceProps<T extends string> = {
   label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void;
+  /** With many options: how many show at first, and the name of the button for the others. */
+  fold?: { first: number; more: string };
 };
 
 export const optionsOf = <T extends string>(labels: Record<T, string>) =>
   (Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }));
 
-export function Choice<T extends string>({ label, value, options, onChange }: ChoiceProps<T>) {
+export function Choice<T extends string>({ label, value, options, onChange, fold }: ChoiceProps<T>) {
   const t = useTheme();
+  const [all, setAll] = useState(!fold);
+  const shown = all || !fold ? options : options.filter((o, i) => i < fold.first || o.value === value);
   return (
     <View style={styles.field} role="group" aria-label={label}>
       <Label tone="strong">{label}</Label>
       <View style={styles.chips}>
-        {options.map((o) => {
+        {shown.map((o) => {
           const selected = o.value === value;
           return (
             <Pressable
@@ -91,13 +98,32 @@ export function Choice<T extends string>({ label, value, options, onChange }: Ch
               accessibilityLabel={o.label}
               aria-pressed={selected}
               accessibilityState={{ selected }}
-              onPress={() => onChange(o.value)}
+              onPress={() => {
+                onChange(o.value);
+                setAll(!fold);
+              }}
               style={[styles.chip, { backgroundColor: selected ? t.selected : t.surface, borderColor: selected ? t.accent : t.control }]}>
               <Label style={selected && styles.strong}>{o.label}</Label>
             </Pressable>
           );
         })}
+        {shown.length < options.length ? (
+          <Pressable role="button" aria-expanded={false} onPress={() => setAll(true)} style={[styles.chip, { borderColor: 'transparent' }]}>
+            <Label style={[styles.strong, { color: t.accent }]}>{fold!.more}</Label>
+          </Pressable>
+        ) : null}
       </View>
+    </View>
+  );
+}
+
+/** Stays in sight under a page that scrolls. */
+export function BottomBar({ children }: PropsWithChildren) {
+  const t = useTheme();
+  const { bottom } = useSafeAreaInsets();
+  return (
+    <View style={{ backgroundColor: t.surface, borderTopWidth: 1, borderColor: t.border, paddingBottom: bottom }}>
+      <View style={[styles.page, { paddingVertical: 10, gap: 8 }]}>{children}</View>
     </View>
   );
 }
@@ -116,7 +142,7 @@ export function CardImage({ uri, width, name }: { uri: string | null | undefined
   const size = { width, height: Math.round(width * 1.395), borderRadius: width * 0.05 };
   if (!uri) {
     return (
-      <View style={[size, styles.noImage, { backgroundColor: t.info }]}>
+      <View aria-hidden style={[size, styles.noImage, { backgroundColor: t.info }]}>
         <Label tone="muted">?</Label>
       </View>
     );

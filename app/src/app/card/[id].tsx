@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 
@@ -60,6 +60,7 @@ function Line({ row }: { row: Row }) {
   const finishes = card?.prices.map((p) => p.finish) ?? [row.finish];
   return (
     <>
+      <Stack.Screen options={{ title: row.name ?? t.withdrawn }} />
       <View style={[styles.line, { alignItems: 'flex-start' }]}>
         <CardImage uri={(card && cardImages(card)?.normal) ?? row.image} width={240} name={row.name ?? t.withdrawn} />
         <View style={{ gap: 8, flexShrink: 1, flexGrow: 1, flexBasis: 280, minWidth: 240 }}>

@@ -126,7 +126,7 @@ test('cards are filtered by name, type and color', async () => {
   start();
   await open('/build/d1');
   await screen.findByText('Foudre');
-  await press('Type et couleur');
+  await press('Trier et filtrer');
   await press('Créatures');
   expect(screen.queryByText('Foudre')).toBeNull();
   expect(screen.getByText('Elfes de Llanowar')).toBeTruthy();

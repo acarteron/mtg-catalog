@@ -1,14 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { ActivityIndicator } from 'react-native';
 
 import { api, type Card, type CardName, codeOf, type ErrorCode } from '@/api/client';
+import { typeOf } from '@/lib/decks';
 import { cleanNumber, cleanSet } from '@/lib/input';
 import { canRead } from '@/lib/reader';
 import { cardImages, cardName } from '@/lib/rows';
 import { useSettings, useTexts } from '@/lib/settings';
 import { ByPhoto } from './by-photo';
-import { Button, CardImage, Choice, Field, Label, Notice, styles, useTheme } from './kit';
+import { CardRow } from './card-row';
+import { Button, Choice, Field, Label, Notice } from './kit';
 
 type Mode = 'photo' | 'number' | 'name';
 
@@ -56,7 +58,7 @@ export function FindCard({ finder: f, onFound, onName }: Props) {
           f.setEditions(null);
         }}
       />
-      {f.mode === 'photo' ? null : <Choice label={t.cardLanguage} value={f.lang} options={languages} onChange={f.setLang} />}
+      {f.mode === 'photo' ? null : <Choice label={t.cardLanguage} value={f.lang} options={languages} onChange={f.setLang} fold={{ first: 2, more: t.otherLanguages }} />}
       {f.mode === 'number' ? <ByNumber {...f} onFound={found} /> : null}
       {f.mode === 'name' ? <ByName lang={f.lang} onFound={found} onName={onName} /> : null}
       {f.mode === 'photo' && f.editions?.length ? (
@@ -156,7 +158,7 @@ function ByName({ lang, onFound, onName }: { lang: string; onFound: (c: Card) =>
       {!chosen && names.data?.length === 0 ? <Label tone="muted">{t.noCard}</Label> : null}
       {!chosen
         ? names.data?.map((n) => (
-            <Result key={n.oracle_id} image={n.image} title={n.name} detail={n.type_line} onPress={() => (onName ? onName(n) : setChosen(n))} />
+            <CardRow key={n.oracle_id} image={n.image} name={n.name} mana={n.mana_cost} lines={[t.typeNames[typeOf(n.type_line)]]} onPress={() => (onName ? onName(n) : setChosen(n))} />
           ))
         : null}
       {chosen ? <Label tone="strong">{t.whichSet(chosen.name)}</Label> : null}
@@ -168,31 +170,12 @@ function ByName({ lang, onFound, onName }: { lang: string; onFound: (c: Card) =>
 function Editions({ cards, onPress }: { cards: Card[]; onPress: (c: Card) => void }) {
   const t = useTexts();
   return cards.map((c) => (
-    <Result
+    <CardRow
       key={c.scryfall_id}
       image={cardImages(c)?.small}
-      title={t.printing(c.set_name, c.set, c.collector_number)}
-      detail={`${cardName(c)}, ${t.language(c.lang).toLowerCase()}`}
+      name={t.printing(c.set_name, c.set, c.collector_number)}
+      lines={[`${cardName(c)}, ${t.language(c.lang).toLowerCase()}`]}
       onPress={() => onPress(c)}
     />
   ));
-}
-
-type ResultProps = { image?: string | null; title: string; detail: string; onPress: () => void };
-
-function Result({ image, title, detail, onPress }: ResultProps) {
-  const t = useTheme();
-  return (
-    <Pressable
-      role="button"
-      accessibilityLabel={`${title}, ${detail}`}
-      onPress={onPress}
-      style={[styles.row, { backgroundColor: t.surface, borderColor: t.border }]}>
-      <CardImage uri={image} width={44} name="" />
-      <View style={styles.grow}>
-        <Label tone="strong">{title}</Label>
-        <Label tone="muted">{detail}</Label>
-      </View>
-    </Pressable>
-  );
 }

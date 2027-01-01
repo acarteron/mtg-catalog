@@ -95,6 +95,31 @@ export type Color = (typeof colors)[number];
 /** By what is paid for the card. C: no color at all, as lands. */
 export const hasColor = (mana: string, color: Color): boolean => (color === 'C' ? !/[WUBRG]/.test(mana) : mana.includes(color));
 
+/** What a cost is worth: X is 0, a symbol of a choice is its dearest half. */
+export const manaValue = (mana: string): number =>
+  [...mana.matchAll(/\{([^}]*)\}/g)].reduce((sum, [, symbol]) => {
+    const n = parseInt(symbol, 10);
+    return sum + (symbol === 'X' ? 0 : Number.isNaN(n) ? 1 : n);
+  }, 0);
+
+/** `recent` is the order of the server: the last changed first. */
+export type Sort = 'recent' | 'name' | 'price' | 'mana';
+
+export function sortRows(rows: Row[], by: Sort): Row[] {
+  if (by === 'recent') return rows;
+  const byName = (a: Row, b: Row) => a.name!.localeCompare(b.name!);
+  const order = {
+    name: byName,
+    price: (a: Row, b: Row) => (b.price.eur_cents ?? -1) - (a.price.eur_cents ?? -1) || byName(a, b),
+    mana: (a: Row, b: Row) => manaValue(a.mana) - manaValue(b.mana) || byName(a, b),
+  }[by];
+  // Withdrawn cards have no name, nor anything else to sort by.
+  return [...rows.filter((r) => r.name !== null).sort(order), ...rows.filter((r) => r.name === null)];
+}
+
+/** Larger than the small one, for a picture that must be read. Scryfall names both the same way. */
+export const largerImage = (small: string | null): string | null => small && small.replace('/small/', '/normal/');
+
 /** What a deck can be made with: one row for each printing, whatever the condition or the finish. */
 export function printings(rows: Row[]): Row[] {
   const all = new Map<string, Row>();

@@ -16,29 +16,47 @@ type Props = PropsWithChildren<{
   mana?: string;
   /** Under the name, one line each. */
   lines?: string[];
+  /** What is wrong with the card. */
+  warning?: string;
   /** At the end of the row, such as a price or buttons. */
   right?: ReactNode;
-  open: boolean;
-  onToggle: () => void;
+  /** Whether the children show. Absent when touching the card does something else than unfold it. */
+  open?: boolean;
+  onPress: () => void;
 }>;
 
-/** A card in a list, the same everywhere. Touched, it unfolds what is given as children. */
-export function CardRow({ image, name, mana, lines = [], right, open, onToggle, children }: Props) {
+/** A card in a list, the same everywhere. */
+export function CardRow({ image, name, mana, lines = [], warning, right, open, onPress, children }: Props) {
   const t = useTexts();
   const theme = useTheme();
   return (
     <View style={[styles.row, { backgroundColor: theme.surface, borderColor: theme.border, flexWrap: 'wrap' }]}>
-      <Pressable role="button" aria-expanded={open} onPress={onToggle} style={[styles.grow, { flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 44 }]}>
+      <Pressable role="button" aria-expanded={open} onPress={onPress} style={[styles.grow, { flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 44 }]}>
         <CardImage uri={image} width={44} name="" />
         <View style={styles.grow}>
           <Label tone="strong">{name ?? t.withdrawn}</Label>
           {mana ? <CardText>{mana}</CardText> : null}
           {lines.filter(Boolean).map((line) => <Label key={line} tone="muted">{line}</Label>)}
         </View>
+        {open === undefined ? null : <Chevron up={open} />}
       </Pressable>
       {right}
+      {warning ? <Label tone="danger" style={{ width: '100%' }}>{warning}</Label> : null}
       {open ? <View style={{ width: '100%', gap: 12 }}>{children}</View> : null}
     </View>
+  );
+}
+
+/** Tells that the row unfolds. Drawn: a sign would be read aloud. */
+function Chevron({ up }: { up: boolean }) {
+  const theme = useTheme();
+  return (
+    <View
+      style={{
+        width: 9, height: 9, borderColor: theme.control, borderRightWidth: 2, borderBottomWidth: 2, marginHorizontal: 4,
+        transform: [{ translateY: up ? 2 : -2 }, { rotate: up ? '225deg' : '45deg' }],
+      }}
+    />
   );
 }
 
