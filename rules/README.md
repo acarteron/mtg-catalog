@@ -8,7 +8,7 @@ Standalone Cargo workspace. Design: `docs/ENGINE.md`.
 
 `crates/table` is the table of a game without its rules (sandbox): zones, moves, shuffles, and what each player may see. Pure: a state, an action and a seed give a new state.
 
-`crates/engine` applies the rules for two players, on top of `crates/table`. It asks one question at a time with the legal answers. So far (milestone M1): turns, priority, lands, mana, creatures without text, combat and state-based actions. Any other card is refused by name. Not connected to the service yet.
+`crates/engine` applies the rules for two players, on top of `crates/table`. It asks one question at a time with the legal answers. So far (milestone M2): turns, mana, the stack, targets, instants and sorceries, activated abilities, combat and its keywords. No trigger, token, counter or aura yet: a card that needs one is refused by name. Not connected to the service yet.
 
 `crates/service` is the `engine` program: it answers the Go server on a Unix socket (`ENGINE_SOCKET`) and keeps nothing between two requests. `engine ping` tells whether it listens. The horde (`/horde`) uses the same code to listen.
 

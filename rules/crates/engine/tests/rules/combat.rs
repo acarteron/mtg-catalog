@@ -2,6 +2,10 @@ use crate::common::*;
 use mtg_engine::*;
 use mtg_proto::game::Zone;
 
+fn divide(parts: &[(Id, u32)]) -> Answer {
+    Answer::Divide(parts.iter().map(|&(id, n)| (object(id), n)).collect())
+}
+
 #[test]
 fn cr_508_1_attackers_are_untapped_creatures_that_were_there_when_the_turn_began() {
     let mut g = start();
@@ -55,9 +59,10 @@ fn cr_509_1_blockers_are_untapped_creatures_each_blocking_one_attacker() {
         Request {
             seat: YOU,
             ask: Ask::Blockers {
-                blockers: vec![giant],
-                attackers: vec![a, b]
-            }
+                blocks: vec![(giant, vec![a, b])],
+                crowds: vec![]
+            },
+            cancel: false
         }
     );
     for bad in [
@@ -101,8 +106,10 @@ fn cr_510_1c_the_damage_is_divided_among_several_blockers_as_the_attacker_likes(
             ask: Ask::Divide {
                 attacker: wurm,
                 damage: 6,
-                among: vec![giant, bears]
-            }
+                among: vec![(giant, 3), (bears, 2)],
+                player: None
+            },
+            cancel: false
         }
     );
     for bad in [
@@ -113,10 +120,10 @@ fn cr_510_1c_the_damage_is_divided_among_several_blockers_as_the_attacker_likes(
         vec![(giant, 3), (giant, 3)],
         vec![(giant, u32::MAX), (bears, 7)],
     ] {
-        assert!(refused(&g, Answer::Divide(bad)));
+        assert!(refused(&g, divide(&bad)));
     }
     // Free division: no creature has to receive lethal damage before the next one.
-    say(&mut g, Answer::Divide(vec![(giant, 2), (bears, 4)]));
+    say(&mut g, divide(&[(giant, 2), (bears, 4)]));
     assert_eq!(g.facts(giant).unwrap().damage, 2);
     assert_eq!(names(&g, YOU, Zone::Graveyard), ["Grizzly Bears"]);
     assert_eq!(

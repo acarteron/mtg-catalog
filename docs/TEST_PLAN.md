@@ -206,6 +206,8 @@ Import bulk (fixture reduite):
 - Un scenario par regle, nomme d'apres son numero dans les Comprehensive Rules (`rules/crates/engine/tests/rules/`).
 - Une reponse hors des choix proposes est refusee; chaque choix propose est accepte.
 - Parties au hasard jusqu'au bout: invariants apres chaque reponse, sauvegarde relue a l'identique, aucune information cachee dans la vue ou la question d'un joueur. 200 par defaut, 10 000 avec `GAMES=10000` a la fin d'un jalon.
+- Decks au hasard: 60 parties avec les cartes des tests, ou avec toute liste au meme format (`REAL_CARDS=cartes.tsv`).
+- Les deux decks Pauper des tests: chaque carte est lancee, rejouee du cimetiere ou activee au moins une fois dans les parties au hasard.
 - Paiement du mana compare a une recherche exhaustive.
 
 ## 6. Tests d'integration

@@ -26,7 +26,7 @@ Regle centrale: **une carte est comprise en entier ou refusee**. Le moteur ne li
 |---|---|---|
 | `rules/crates/oracle` | lexer, parseur, IR, mesure de couverture | premiere version |
 | `rules/crates/table` | objets, zones, joueurs, melange, evenements, vue par joueur, snapshots, actions de la sandbox; pur, sans I/O | phase 7 |
-| `rules/crates/engine` | par-dessus `table`: tours, priorite, pile, combat, effets; pur, sans I/O | M1 fait |
+| `rules/crates/engine` | par-dessus `table`: tours, priorite, pile, combat, effets; pur, sans I/O | M2 fait |
 | `rules/crates/service` | processus sur socket local, pilote par le serveur Go, pour les deux modes | phase 7 |
 
 ## 3. Ce que la mesure dit
@@ -168,7 +168,7 @@ Chaque jalon suit le test-first et finit sur un critere verifiable.
 |---|---|---|
 | **M0** | parseur, IR, couverture | fait: 35,3 %, tests verts |
 | **M1** (fait) | tours, priorite, terrains, mana, creatures sans texte, combat simple, actions basees sur l'etat, evenements proposes | deux bots aleatoires finissent 10 000 parties sans erreur ni invariant viole |
-| **M2** | pile, cibles, sorts et capacites activees simples, mots-cles de combat | un deck Pauper choisi se joue en entier |
+| **M2** (fait) | pile, cibles, sorts et capacites activees simples, mots-cles de combat | un deck Pauper choisi se joue en entier |
 | **M3** | capacites declenchees, jetons, marqueurs, derniere information connue | deux decks Pauper differents, resultats conformes a Forge |
 | **M4** | couches completes, auras, equipements, seigneurs | cas d'ecole des couches et des dependances |
 | **M5** | remplacement, prevention, cartes copiees | cas d'ecole de CR 616 |
@@ -185,6 +185,21 @@ Chaque jalon suit le test-first et finit sur un critere verifiable.
 - Profils acceptes: `current` et `fdn`. Les autres ordonnent les bloqueurs ou ont un autre mulligan.
 - Regles relues dans la version du 2026-11-06.
 - A faire avec les cartes qui le permettront: priorite pendant le nettoyage (CR 514.3a), ordre des cartes mises ensemble au cimetiere, marqueurs poison.
+
+### Ce que M2 a fixe (2027-01-01)
+
+- L'IR est traduite, a la lecture de la carte, en un petit programme propre au moteur (`program.rs`): des cibles et des instructions. Ce qui n'a pas d'instruction fait refuser la carte, avec le morceau en cause.
+- Jouer une carte commence par une annonce (mode, cibles, sacrifices, defausses). Rien ne change sur la table et l'adversaire ne voit rien avant le dernier choix: `Cancel` revient en arriere. Seul ce qui peut aller au bout est propose.
+- Une resolution peut s'arreter pour poser une question (defausse, sacrifice, regard) et reprendre. Le programme, la position et les choix deja faits sont dans l'etat.
+- Une capacite en pile est un objet de la `Table` qui disparait en partant; le moteur sait d'ou elle vient et ce qu'elle vise (`is_ability`, `aims`). A montrer dans le protocole en M6.
+- Derniere information connue: ce qui quitte une zone est garde jusqu'a ce que la pile soit vide.
+- Force, endurance et mots-cles sont recalcules. Les effets "jusqu'a la fin du tour" sont une liste, sans couches (M4).
+- `Printed` porte les couleurs donnees par Scryfall: ni le cout ni le texte ne les disent toujours.
+- `replaced` sert maintenant: terrains qui arrivent engages, exil apres flashback, protection, brouillard.
+- Mots-cles joues: vol, portee, initiative, double initiative, pietinement, contact mortel, lien de vie, vigilance, celerite, menace, defenseur, flash, indestructible, defense talismanique, linceul, protection, peur, intimidation, ombre, equitation, furtivite (skulk), changelin, traversee des terrains de base, flashback, recyclage.
+- Mesure: 3 778 cartes reelles jouees sur 30 816 a une seule face, dont 2 603 en Pauper (422 apres M1). 75 relues, sans contresens.
+- Decks: bleu-rouge (`TEMPO`) et vert-blanc (`KEYWORDS`), legaux en Pauper, dans `tests/common.rs`. Chaque carte et chaque facon de la jouer sont vues dans les parties au hasard.
+- Limites connues: les capacites de mana a plusieurs manas s'activent a la main, le paiement automatique ne les compte pas; les blessures et destructions simultanees sont racontees une par une; une capacite gratuite peut etre activee sans fin (garde a poser en M6).
 
 **Point de decision apres M3**: continuer, ou integrer Forge comme moteur. Si M3 demande beaucoup plus d'effort que M1 et M2 reunis, Forge est la voie raisonnable.
 

@@ -1,5 +1,5 @@
 //! For tests: to start from a chosen situation, and to check the state.
-use crate::{Game, Id, Pending, Seat, Step};
+use crate::{Change, Game, Id, Pending, Seat, Step, Trait};
 use mtg_proto::game::Zone;
 
 impl Game {
@@ -32,6 +32,10 @@ impl Game {
     pub fn set_life(&mut self, seat: Seat, life: i32) {
         self.table.set_life(seat, life);
     }
+    /// Until end of turn.
+    pub fn change(&mut self, id: Id, change: Change) {
+        self.lasting.push((id, change));
+    }
     pub fn destroy(&mut self, id: Id) {
         self.move_to(self.of(id).owner, id, Zone::Graveyard);
         self.log.clear();
@@ -50,7 +54,12 @@ impl Game {
         assert_eq!(self.request().is_none(), self.finished());
         assert!(self.log.is_empty());
         let field = self.ids(0, Zone::Battlefield);
-        for id in self.settled.iter().chain(&self.blocked) {
+        for id in (self.settled.iter())
+            .chain(&self.blocked)
+            .chain(&self.struck)
+            .chain(&self.blocking)
+            .chain(&self.frozen)
+        {
             assert!(field.contains(id), "{id} is not on the battlefield");
         }
         if self.finished() {
@@ -59,6 +68,7 @@ impl Game {
         let fight = [
             Step::Attackers,
             Step::Blockers,
+            Step::FirstDamage,
             Step::Damage,
             Step::EndCombat,
         ];
@@ -69,19 +79,27 @@ impl Game {
             }
             assert!(o.attacking == 0 || o.controller == self.active());
             assert!(o.blocking == 0 || self.of(o.blocking).attacking == o.controller);
-            assert!(def.creature || o.damage == 0);
+            assert!(def.creature() || o.damage == 0);
             if self.pending == Pending::Priority {
                 // The state-based actions were all done.
-                let alive = i64::from(o.damage) < i64::from(def.toughness);
-                assert!(!def.creature || alive, "{id} should be dead");
-                assert!(!def.legendary || self.namesakes(id).len() == 1);
+                let toughness = self.toughness(id);
+                let unhurt = i64::from(o.damage) < i64::from(toughness);
+                let alive = toughness > 0 && (unhurt || self.has(id, &Trait::Indestructible));
+                assert!(!def.creature() || alive, "{id} should be dead");
+                assert!(!def.legendary() || self.namesakes(id).len() == 1);
             }
         }
-        if !matches!(self.step, Step::Main1 | Step::Main2) {
-            assert!(self.ids(0, Zone::Stack).is_empty());
+        for id in self.ids(0, Zone::Stack) {
+            let waits = self.waiting.contains_key(id);
+            assert_eq!(waits, self.is_ability(*id) || self.def(*id).instructions());
         }
+        assert!(self.waiting.keys().all(|&id| self.exists(id)));
+        assert!(self.lasting.iter().all(|(id, _)| field.contains(id)));
+        assert_eq!(self.announced.is_some(), self.pending == Pending::Announce);
+        assert_eq!(self.resolving.is_some(), self.pending == Pending::Choice);
         if self.pending == Pending::Priority {
             assert!(self.passes < 2 && self.dry.is_empty() && self.hits.is_empty());
+            assert!(self.became.is_empty() && self.poisoned.is_empty());
         }
     }
 }

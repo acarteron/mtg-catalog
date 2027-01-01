@@ -1,6 +1,7 @@
 //! The intermediate representation: what a card says, not how it is executed.
 //!
 //! The engine consumes this and nothing else. It never sees Oracle text.
+use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Ability {
@@ -41,7 +42,7 @@ pub enum KeywordArg {
     Quality(String),
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Amount {
     N(i32),
     X,
@@ -113,7 +114,7 @@ pub enum Object {
     Player(Player),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CardType {
     Artifact,
     Battle,
@@ -125,7 +126,7 @@ pub enum CardType {
     Sorcery,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum Kind {
     #[default]
     Permanent,
@@ -133,7 +134,7 @@ pub enum Kind {
     Card,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Controller {
     You,
     NotYou,
@@ -141,7 +142,7 @@ pub enum Controller {
     TargetPlayer,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Zone {
     YourGraveyard,
     AnyGraveyard,
@@ -149,7 +150,7 @@ pub enum Zone {
     YourLibrary,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Quality {
     Color(char),
     Colorless,
@@ -171,7 +172,7 @@ pub enum Quality {
     AnyOf(Vec<Quality>),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Cmp {
     AtMost,
     Exactly,
@@ -179,7 +180,7 @@ pub enum Cmp {
 }
 
 /// Every quality must hold (alternatives are an explicit `AnyOf`).
-#[derive(Clone, Debug, PartialEq, Default)]
+#[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 pub struct Filter {
     pub kind: Kind,
     /// Excludes the source of the ability.

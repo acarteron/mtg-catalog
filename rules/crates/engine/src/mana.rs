@@ -16,8 +16,11 @@ pub(crate) struct Cost {
 impl Cost {
     /// None for what is not supported: X, Phyrexian and snow mana, {2/W}.
     pub fn read(text: &str) -> Option<Cost> {
+        Cost::of(text.strip_prefix('{')?.strip_suffix('}')?.split("}{"))
+    }
+    pub fn of<'a>(symbols: impl Iterator<Item = &'a str>) -> Option<Cost> {
         let mut cost = Cost::default();
-        for symbol in text.strip_prefix('{')?.strip_suffix('}')?.split("}{") {
+        for symbol in symbols {
             if let Ok(n) = symbol.parse::<u8>() {
                 cost.generic += n as usize;
             } else {
@@ -26,6 +29,9 @@ impl Cost {
             }
         }
         Some(cost)
+    }
+    pub fn is_nothing(&self) -> bool {
+        *self == Cost::default()
     }
 
     /// Which of these to spend, and as what. Each gives one mana of one of its colours; the first ones
@@ -91,21 +97,22 @@ impl Game {
         self.permanents(seat)
             .filter(|&id| {
                 let def = self.def(id);
-                let sick = def.creature && !self.settled.contains(&id);
+                let sick = def.creature() && !self.ready(id);
                 !def.mana.is_empty() && !self.of(id).tapped && !sick
             })
             .collect()
     }
 
     /// The pool first, then the sources: creatures last, and the ones with the most choices after the
-    /// others.
-    pub(crate) fn funds(&self, seat: Seat) -> Funds {
+    /// others. `spared` is not tapped for it.
+    pub(crate) fn funds(&self, seat: Seat, spared: Id) -> Funds {
         let pool = self.pool(seat);
         let mut sources = self.sources(seat);
+        sources.retain(|&id| id != spared);
         sources.sort_by_key(|&id| {
             let def = self.def(id);
             (
-                def.creature,
+                def.creature(),
                 def.mana.len(),
                 !def.mana.contains(&Colour::C),
                 id,
@@ -133,8 +140,8 @@ impl Game {
     }
 
     /// The cost must have been checked.
-    pub(crate) fn pay(&mut self, seat: Seat, cost: &Cost) {
-        let funds = self.funds(seat);
+    pub(crate) fn pay(&mut self, seat: Seat, cost: &Cost, spared: Id) {
+        let funds = self.funds(seat, spared);
         let spent = cost.share(&funds.units).expect("it can be paid");
         for &(unit, colour) in &spent {
             if let Some(i) = unit.checked_sub(funds.pool) {

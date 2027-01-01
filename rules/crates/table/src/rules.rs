@@ -2,7 +2,7 @@
 //! it: the engine has already decided. Every id must exist.
 use crate::actions::Arrival;
 use crate::chance::Chance;
-use crate::{Id, Result, Seat, Table};
+use crate::{Id, Object, Result, Seat, Table};
 use mtg_proto::game::{Card, Happened, Phase, Zone};
 
 /// What the engine needs to know about an object.
@@ -64,6 +64,32 @@ impl Table {
     /// Returns the new id. 0: it was a token, and no longer exists.
     pub fn put(&mut self, seat: Seat, id: Id, to: Zone) -> Id {
         self.relocate(seat, id, to, Arrival::default()).to_id
+    }
+    /// Puts a card of a library back on top of it, or at the bottom, without letting anyone see it.
+    pub fn place(&mut self, seat: Seat, id: Id, top: bool) -> Id {
+        let how = Arrival {
+            first: top,
+            ..Default::default()
+        };
+        self.relocate(seat, id, Zone::Library, how).to_id
+    }
+    /// An ability of this card, above the rest of the stack. It ceases to exist when it leaves.
+    pub fn put_ability(&mut self, seat: Seat, card: usize) -> Id {
+        let ability = Object {
+            owner: seat,
+            controller: seat,
+            zone: Zone::Stack as i32,
+            card,
+            token: true,
+            ..Default::default()
+        };
+        self.insert(ability, false)
+    }
+    pub fn take_ability(&mut self, id: Id) {
+        self.remove(id);
+    }
+    pub fn show(&mut self, id: Id, seat: Seat) {
+        self.objects.get_mut(&id).expect("it exists").show_to(seat);
     }
     pub fn set_tapped(&mut self, id: Id, tapped: bool) {
         self.objects.get_mut(&id).expect("it exists").tapped = tapped;

@@ -10,7 +10,10 @@ mod answers;
 mod cards;
 mod combat;
 mod mana;
+mod objects;
+mod program;
 mod scenario;
+mod stack;
 mod turn;
 
 pub use cards::{Colour, Printed, Unsupported};
@@ -21,7 +24,9 @@ use mana::Pool;
 use mtg_proto::engine::Setup;
 use mtg_proto::game::{ErrorCode, Mulligan, Zone};
 use mtg_table::{Table, rules::Facts};
+use objects::Known;
 use serde::{Deserialize, Serialize};
+use stack::{Announced, Resolving, Waiting};
 use std::collections::{BTreeMap, BTreeSet};
 
 type Result<T> = std::result::Result<T, Refused>;
@@ -49,6 +54,8 @@ pub enum Step {
     BeginCombat,
     Attackers,
     Blockers,
+    /// Only if a creature that fights has first strike or double strike (CR 510.4).
+    FirstDamage,
     Damage,
     EndCombat,
     Main2,
@@ -63,6 +70,8 @@ pub enum Play {
     Land(Id),
     /// Paid with the mana of the pool, then by tapping what is the least useful.
     Cast(Id),
+    /// The ability with this number among the ones of the card.
+    Activate(Id, usize),
     /// Taps the permanent for one mana of this colour.
     Mana(Id, Colour),
 }
@@ -72,6 +81,8 @@ pub enum Play {
 pub struct Request {
     pub seat: Seat,
     pub ask: Ask,
+    /// Whether `Cancel` takes back the play being announced.
+    pub cancel: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -86,17 +97,34 @@ pub enum Ask {
     Priority(Vec<Play>),
     /// `Attack` with some of these, or none.
     Attackers(Vec<Id>),
-    /// `Block` with some of `blockers`, each one of `attackers`.
+    /// `Block` with some of these, each one of the attackers it can block. The attackers of `crowds`
+    /// cannot be blocked by a single creature.
     Blockers {
-        blockers: Vec<Id>,
-        attackers: Vec<Id>,
+        blocks: Vec<(Id, Vec<Id>)>,
+        crowds: Vec<Id>,
     },
-    /// `Divide` the damage of a creature among those that block it.
+    /// `Divide` the damage of a creature among those that block it, and the player if it tramples. What
+    /// comes with each blocker is lethal to it: the player gets nothing before they all have that much.
     Divide {
         attacker: Id,
         damage: u32,
-        among: Vec<Id>,
+        among: Vec<(Id, u32)>,
+        player: Option<Seat>,
     },
+    /// `Mode` of the spell being cast.
+    Mode(Vec<usize>),
+    /// `Target` from `min` to `max` of these, for the slot of this spell or of an ability of this source.
+    Targets {
+        source: Id,
+        slot: usize,
+        among: Vec<Target>,
+        min: usize,
+        max: usize,
+    },
+    /// `Choose` this many permanents.
+    Sacrifice { among: Vec<Id>, count: usize },
+    /// `Scry` all of these, from the top of the library.
+    Scry(Vec<Id>),
     /// `Choose` the one that stays (CR 704.5j).
     Legend(Vec<Id>),
     /// `Choose` this many cards of the hand.
@@ -112,16 +140,78 @@ pub enum Answer {
     Attack(Vec<Id>),
     /// Blocker, then what it blocks.
     Block(Vec<(Id, Id)>),
-    Divide(Vec<(Id, u32)>),
+    Divide(Vec<(Target, u32)>),
     Choose(Vec<Id>),
+    Mode(usize),
+    Target(Vec<Target>),
+    /// Both from the top: the last one of `bottom` is at the very bottom.
+    Scry {
+        top: Vec<Id>,
+        bottom: Vec<Id>,
+    },
+    /// Nothing was announced.
+    Cancel,
     /// At any time, even without being asked.
     Concede,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Target {
     Player(Seat),
     Object(Id),
+}
+
+/// What a source is, for a protection or a hexproof "from" something.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum From {
+    Everything,
+    Colour(Colour),
+    Monocoloured,
+    Multicoloured,
+    Artifacts,
+    Creatures,
+    Enchantments,
+    Instants,
+}
+
+/// A static ability with a name, or nearly.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Trait {
+    Flying,
+    Reach,
+    FirstStrike,
+    DoubleStrike,
+    Trample,
+    Deathtouch,
+    Lifelink,
+    Vigilance,
+    Haste,
+    Menace,
+    Defender,
+    Flash,
+    Indestructible,
+    /// Plain hexproof: from everything.
+    HexproofFrom(From),
+    Shroud,
+    Protection(From),
+    Fear,
+    Intimidate,
+    Shadow,
+    Horsemanship,
+    Skulk,
+    Changeling,
+    /// The land type, in lower case.
+    Landwalk(String),
+    CantAttack,
+    CantBlock,
+    CantBeBlocked,
+}
+
+/// What an effect does to an object until end of turn.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Change {
+    Pump(i32, i32),
+    Gain(Trait),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -132,7 +222,7 @@ pub enum Loss {
 }
 
 /// What happened, in order and in full: it names hidden cards, and is never sent as is to a player.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Event {
     Mulligan(Seat),
     Kept(Seat),
@@ -148,7 +238,43 @@ pub enum Event {
         to: Zone,
         from_id: Id,
         to_id: Id,
+        tapped: bool,
     },
+    /// An ability of `source` is on the stack.
+    Activated {
+        id: Id,
+        source: Id,
+    },
+    Targets {
+        id: Id,
+        target: Target,
+    },
+    Resolves(Id),
+    /// Every target has become illegal.
+    Fizzled(Id),
+    Countered(Id),
+    AbilityLeft(Id),
+    /// The player looks at a card of their library, then puts it back.
+    Looked {
+        seat: Seat,
+        id: Id,
+    },
+    Placed {
+        seat: Seat,
+        from_id: Id,
+        to_id: Id,
+        top: bool,
+    },
+    Changed {
+        id: Id,
+        change: Change,
+    },
+    /// It will not untap during the next untap step of its controller.
+    Frozen(Id),
+    /// Combat damage is prevented this turn.
+    Fog,
+    /// The effects "until end of turn" and "this turn" are over.
+    EffectsEnd,
     /// A draw from an empty library.
     DrewNothing(Seat),
     Tapped(Id),
@@ -169,6 +295,11 @@ pub enum Event {
     Damage {
         source: Id,
         target: Target,
+        amount: u32,
+        combat: bool,
+    },
+    LifeGained {
+        seat: Seat,
         amount: u32,
     },
     LifeLost {
@@ -201,6 +332,10 @@ enum Pending {
     Divide(Id),
     Legend(Id),
     Discard,
+    /// For `Game::announced`.
+    Announce,
+    /// For `Game::resolving`.
+    Choice,
     Nothing,
 }
 
@@ -228,8 +363,28 @@ pub struct Game {
     settled: BTreeSet<Id>,
     /// Attackers that were blocked, even if nothing blocks them any more (CR 509.1h).
     blocked: BTreeSet<Id>,
+    /// Creatures that block, even if what they blocked is gone (CR 509.1g).
+    blocking: BTreeSet<Id>,
+    /// The ones that fought in the first of two combat damage steps.
+    struck: BTreeSet<Id>,
     /// Combat damage announced and not dealt yet.
     hits: Vec<Hit>,
+    /// Creatures damaged by a source with deathtouch since the last state-based actions.
+    poisoned: BTreeSet<Id>,
+    announced: Option<Announced>,
+    /// The instants, sorceries and abilities of the stack.
+    waiting: BTreeMap<Id, Waiting>,
+    resolving: Option<Resolving>,
+    /// What the resolving spell has moved: the old number, then the new one.
+    became: BTreeMap<Id, Id>,
+    /// What left its zone since the stack was last empty, as it was.
+    last: BTreeMap<Id, Known>,
+    /// Until end of turn, in the order they came.
+    lasting: Vec<(Id, Change)>,
+    fog: bool,
+    frozen: BTreeSet<Id>,
+    /// Abilities activated this turn, among the ones that can only be once.
+    used: BTreeSet<(Id, usize)>,
     /// Legends chosen to stay by the state-based actions being performed.
     legends: Vec<Id>,
     /// Players who drew from an empty library since the last state-based actions.
@@ -282,7 +437,19 @@ impl Game {
             land_played: false,
             settled: BTreeSet::new(),
             blocked: BTreeSet::new(),
+            blocking: BTreeSet::new(),
             hits: vec![],
+            struck: BTreeSet::new(),
+            poisoned: BTreeSet::new(),
+            announced: None,
+            waiting: BTreeMap::new(),
+            resolving: None,
+            became: BTreeMap::new(),
+            last: BTreeMap::new(),
+            lasting: vec![],
+            fog: false,
+            frozen: BTreeSet::new(),
+            used: BTreeSet::new(),
             legends: vec![],
             dry: BTreeSet::new(),
             again: vec![],
@@ -345,9 +512,7 @@ impl Game {
         self.table.facts(id).expect("the object exists")
     }
     fn def(&self, id: Id) -> &CardDef {
-        self.defs[self.of(id).card]
-            .as_ref()
-            .expect("only cards of a sideboard are not played")
+        self.card(self.of(id).card)
     }
     fn defender(&self) -> Seat {
         3 - self.active()
@@ -360,7 +525,7 @@ impl Game {
             .filter(move |&id| self.of(id).controller == seat)
     }
     fn creatures(&self, seat: Seat) -> impl Iterator<Item = Id> + '_ {
-        self.permanents(seat).filter(|&id| self.def(id).creature)
+        self.permanents(seat).filter(|&id| self.creature(id))
     }
 
     // ---- changing ----
@@ -370,25 +535,51 @@ impl Game {
         for mut event in self.replaced(proposed) {
             let then = self.apply(&mut event);
             self.log.push(event);
-            if let Some(next) = then {
+            for next in then {
                 self.happen(next);
             }
         }
     }
 
-    /// Replacement and prevention effects (CR 614 to 616). No card supported so far has any.
-    fn replaced(&self, event: Event) -> Vec<Event> {
+    /// Replacement and prevention effects (CR 614 to 616). Two of these never apply to the same event.
+    fn replaced(&self, mut event: Event) -> Vec<Event> {
+        match &mut event {
+            Event::Moved {
+                from: Zone::Stack,
+                to,
+                from_id,
+                ..
+            } if self.waiting.get(from_id).is_some_and(|w| w.flashback) => *to = Zone::Exile,
+            Event::Moved {
+                to: Zone::Battlefield,
+                from_id,
+                tapped,
+                ..
+            } => *tapped |= self.def(*from_id).enters_tapped,
+            Event::Damage { combat: true, .. } if self.fog => return vec![],
+            // CR 702.16e
+            Event::Damage {
+                source,
+                target: Target::Object(id),
+                ..
+            } if self.protected(*id, &self.known(*source)) => return vec![],
+            _ => {}
+        }
         vec![event]
     }
 
     /// Returns what this event causes in turn.
-    fn apply(&mut self, event: &mut Event) -> Option<Event> {
+    fn apply(&mut self, event: &mut Event) -> Vec<Event> {
         match event {
             // Done by the table, which draws the chance.
             Event::Mulligan(_) | Event::Kept(_) => {}
+            Event::Targets { .. } | Event::Resolves(_) | Event::Fizzled(_) => {}
+            // The ability was put there to get its number.
+            Event::Activated { .. } | Event::Countered(_) => {}
             Event::Turn { number, active } => {
                 self.table.set_turn(*number, *active);
                 self.land_played = false;
+                self.used.clear();
                 let all: Vec<Id> = self.permanents(*active).collect();
                 self.settled.extend(all);
             }
@@ -403,11 +594,40 @@ impl Game {
                 to,
                 from_id,
                 to_id,
+                tapped,
             } => {
                 debug_assert_eq!(self.of(*from_id).zone, *from);
+                if *from != Zone::Library {
+                    self.last.insert(*from_id, self.known(*from_id));
+                }
                 *to_id = self.table.put(*seat, *from_id, *to);
-                self.settled.remove(from_id);
-                self.blocked.remove(from_id);
+                if *tapped {
+                    self.table.set_tapped(*to_id, true);
+                }
+                if self.resolving.is_some() {
+                    self.became.insert(*from_id, *to_id);
+                }
+                self.forget(*from_id);
+            }
+            Event::AbilityLeft(id) => {
+                self.table.take_ability(*id);
+                self.waiting.remove(id);
+            }
+            Event::Looked { seat, id } => self.table.show(*id, *seat),
+            Event::Placed {
+                seat,
+                from_id,
+                to_id,
+                top,
+            } => *to_id = self.table.place(*seat, *from_id, *top),
+            Event::Changed { id, change } => self.lasting.push((*id, change.clone())),
+            Event::Frozen(id) => {
+                self.frozen.insert(*id);
+            }
+            Event::Fog => self.fog = true,
+            Event::EffectsEnd => {
+                self.lasting.clear();
+                self.fog = false;
             }
             Event::DrewNothing(seat) => {
                 self.dry.insert(*seat);
@@ -429,25 +649,44 @@ impl Game {
             Event::Blocks { id, attacker } => {
                 self.table.set_blocking(*id, *attacker);
                 self.blocked.insert(*attacker);
+                self.blocking.insert(*id);
             }
             Event::LeftCombat(id) => {
                 self.table.set_attacking(*id, 0);
                 self.table.set_blocking(*id, 0);
                 self.blocked.remove(id);
+                self.blocking.remove(id);
+                self.struck.remove(id);
             }
-            Event::Damage { target, amount, .. } => match *target {
-                // CR 120.3a: the loss of life is an event of its own.
-                Target::Player(seat) => {
-                    return Some(Event::LifeLost {
-                        seat,
-                        amount: *amount,
-                    });
+            // CR 120.3
+            Event::Damage {
+                source,
+                target,
+                amount,
+                ..
+            } => {
+                let (by, amount) = (self.known(*source), *amount);
+                let mut then = vec![];
+                match *target {
+                    Target::Player(seat) => then.push(Event::LifeLost { seat, amount }),
+                    Target::Object(id) => {
+                        let damage = self.of(id).damage.saturating_add(amount);
+                        self.table.set_damage(id, damage);
+                        if by.traits.contains(&Trait::Deathtouch) {
+                            self.poisoned.insert(id);
+                        }
+                    }
                 }
-                Target::Object(id) => {
-                    let damage = self.of(id).damage.saturating_add(*amount);
-                    self.table.set_damage(id, damage);
+                if by.traits.contains(&Trait::Lifelink) {
+                    let seat = by.controller;
+                    then.push(Event::LifeGained { seat, amount });
                 }
-            },
+                return then;
+            }
+            Event::LifeGained { seat, amount } => {
+                let life = self.life(*seat).saturating_add_unsigned(*amount);
+                self.table.set_life(*seat, life);
+            }
             Event::LifeLost { seat, amount } => {
                 let life = self.life(*seat).saturating_sub_unsigned(*amount);
                 self.table.set_life(*seat, life);
@@ -461,18 +700,40 @@ impl Game {
             Event::Over { winner } => {
                 self.table.finish(*winner);
                 self.pending = Pending::Nothing;
+                (self.announced, self.resolving) = (None, None);
             }
         }
-        None
+        vec![]
+    }
+
+    /// The object is no longer there: the effects on it end (CR 400.7).
+    fn forget(&mut self, id: Id) {
+        for set in [
+            &mut self.settled,
+            &mut self.blocked,
+            &mut self.blocking,
+            &mut self.struck,
+            &mut self.poisoned,
+            &mut self.frozen,
+        ] {
+            set.remove(&id);
+        }
+        self.waiting.remove(&id);
+        self.lasting.retain(|(to, _)| *to != id);
+        self.used.retain(|(of, _)| *of != id);
     }
 
     fn move_to(&mut self, seat: Seat, id: Id, to: Zone) {
+        self.arrive(seat, id, to, false);
+    }
+    fn arrive(&mut self, seat: Seat, id: Id, to: Zone, tapped: bool) {
         self.happen(Event::Moved {
             seat,
             from: self.of(id).zone,
             to,
             from_id: id,
             to_id: 0,
+            tapped,
         });
     }
 }
