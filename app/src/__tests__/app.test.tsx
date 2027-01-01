@@ -59,7 +59,7 @@ describe('login', () => {
     await open();
     await screen.findByText('Foudre');
     await waitFor(async () => expect(await readCopy()).toContain('Foudre'), { timeout: 4000 });
-    await press('Paramètres');
+    await fireEvent.press(screen.getByRole('link', { name: 'Paramètres' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Se déconnecter' }));
     await screen.findByLabelText('E-mail');
     // Longer than the delay before a copy is written.
@@ -106,7 +106,7 @@ describe('password', () => {
     await signedIn();
     await open();
     await screen.findByText('Foudre');
-    await press('Paramètres');
+    await fireEvent.press(screen.getByRole('link', { name: 'Paramètres' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Changer de mot de passe' }));
     await type2('Mot de passe actuel', 'wrong password');
     await type('Nouveau mot de passe', 'a new password');
@@ -154,7 +154,7 @@ describe('server address', () => {
     await signedIn();
     await open();
     await screen.findByText('Foudre');
-    await press('Paramètres');
+    await fireEvent.press(screen.getByRole('link', { name: 'Paramètres' }));
     await screen.findByLabelText('Adresse du serveur');
     expect(screen.getByLabelText('Adresse du serveur').props.value).toBe('http://api.test');
     await type('Adresse du serveur', 'https://other.test');

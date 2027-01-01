@@ -326,6 +326,9 @@ Resultat: vues coherentes des deux cotes (information cachee masquee), reprise c
 - Liste affiche visuel, nom, set, numero, quantite, etat, finish, langue, prix.
 - Edition/suppression depuis le detail.
 
+- Tri et filtres, gardes une fois replies; affichage en images memorise; fiche depliable.
+- Menu: de chaque partie vers chaque autre, absent avant la connexion. Sur 360 px de large, rien ne sort de l'ecran (smoke manuel).
+
 #### U4 - Scan photo (mobile)
 - Scan d'une carte lisible -> OCR propose set/numero/nom.
 - Ecran de confirmation obligatoire avant ajout.

@@ -19,7 +19,6 @@ const deck = (change: Partial<Deck> = {}): Deck => ({
 
 const press = (name: string | RegExp) => fireEvent.press(screen.getByRole('button', { name }));
 const type = (label: string, text: string) => fireEvent.changeText(screen.getByLabelText(label), text);
-
 beforeEach(async () => {
   await SecureStore.setItemAsync('server', 'http://api.test');
   await SecureStore.setItemAsync('session', JSON.stringify({ token: 'token-1', email: 'a@example.com' }));
@@ -131,7 +130,7 @@ test('a card is added by its name, at once', async () => {
   await screen.findByText('Éphémères (4)');
   await press('Ajouter des cartes');
   await type('Nom de la carte', 'for');
-  await fireEvent.press(await screen.findByRole('button', { name: /^Forest/ }));
+  await fireEvent.press(await screen.findByRole('button', { name: /Forest/ }));
   expect(await screen.findByText('Terrains (1)')).toBeTruthy();
   expect(screen.getByText('Ajouté : Forest')).toBeTruthy();
   await waitFor(() => expect(server.sent('PUT /api/decks/d1')).toHaveLength(1));
@@ -146,8 +145,10 @@ test('a deck changed elsewhere: it is said, and the last version shows', async (
   await act(() => void server.change({ name: 'Autre nom' }));
   await press('Un exemplaire de plus : Foudre');
   expect(await screen.findByText(/modifié ailleurs/)).toBeTruthy();
-  expect(await screen.findByText('Autre nom')).toBeTruthy();
-  expect(screen.getByText('Éphémères (4)')).toBeTruthy();
+  expect(await screen.findByText('Éphémères (4)')).toBeTruthy();
+  await press('Plus');
+  await press('Nom et format');
+  expect(screen.getByLabelText('Nom du deck').props.value).toBe('Autre nom');
 });
 
 test('without network the change stays on screen and can be sent again', async () => {
@@ -172,11 +173,11 @@ test('name and format change, the list is exported, the deck is removed', async 
   server.routes['DELETE /api/decks/d1'] = () => ({ status: 200, body: {} });
   await open('/deck/d1');
   await screen.findByText('Éphémères (4)');
+  await press('Plus');
   await press('Nom et format');
   await type('Nom du deck', 'Rouge');
   await press('Pauper');
   await press('Enregistrer');
-  expect(await screen.findByText('Rouge')).toBeTruthy();
   await waitFor(() => expect(server.sent('PUT /api/decks/d1')[0].body).toMatchObject({ name: 'Rouge', format: 'pauper' }));
   await press('Exporter la liste');
   expect((await screen.findByLabelText('Liste à copier')).props.value).toMatch(/^Deck\n4 Lightning Bolt/);

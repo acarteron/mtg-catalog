@@ -1,9 +1,13 @@
-import { type Board, type Card, codeOf, type Deck, type DeckContent, type ErrorCode } from '@/api/client';
+import { type Board, type Card, codeOf, type Deck, type DeckContent, type ErrorCode, type Format } from '@/api/client';
 import { cardImages, cardName, manaOf } from './rows';
 
 export type Content = DeckContent;
 export const boards: Board[] = ['commander', 'main', 'side', 'maybe'];
 const mostCopies = 250;
+
+/** The places offered for a card, the usual one first. */
+export const boardsFor = (format: Format, cards: Content['cards']): Board[] =>
+  format === 'commander' || format === 'duel' || cards.some((e) => e.board === 'commander') ? ['main', 'commander', 'side', 'maybe'] : ['main', 'side', 'maybe'];
 
 export const contentOf = (d: Deck): Content => ({
   name: d.name,

@@ -348,6 +348,13 @@ Details:
 - [x] Un seul composant "carte" (`app/src/ui/card-row.tsx`) pour les cartes possedees et celles d'un deck: vignette, nom, cout, fiche depliable. Chaque ecran donne ce qui lui est propre (etat, prix, boutons - et +).
 - [x] Construire un deck depuis la collection (`/build/[id]`): depuis la liste ("Construire un deck", nouveau ou existant) ou depuis le deck ("Depuis ma collection"). Filtres par nom, type et couleur. Depasser ce qu'on possede est signale, pas refuse; les terrains de base ne sont pas comptes.
 
+**Revue de l'interface (2027-01-01)**, 16 ecrans, ordinateur et telephone: 13 points releves et traites.
+- [x] Menu permanent (Collection, Decks, Parametres): en bas sur telephone, dans l'en-tete a partir de 768 px. Avant, deux boutons de l'accueil sortaient de l'ecran sur telephone.
+- [x] Tri, filtres repliables sans les perdre, affichage en images (memorise), langues repliees, bouton d'ajout toujours visible.
+- [x] Probleme d'un deck affiche sur la carte concernee; actions rares sous "Plus"; "Commandant" seulement dans les formats qui en ont un.
+- [x] Lignes allegees: seuls l'etat, la finition et la langue inhabituels sont ecrits; un prix estime est precede de "≈".
+- [ ] A essayer sur un vrai telephone, avec un lecteur d'ecran.
+
 ### Phase 7 - Mode jeu temps reel (sandbox manuel)
 **But**: jouer en ligne de facon fiable, sans moteur de regles complet.
 - Protocole temps reel: **WebSocket binaire + Protobuf**.

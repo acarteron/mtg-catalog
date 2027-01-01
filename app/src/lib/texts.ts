@@ -1,5 +1,5 @@
 import type { Board, Condition, DeckProblem, ErrorCode, Finish, Format, Price } from '@/api/client';
-import type { Color } from './rows';
+import type { Color, Sort } from './rows';
 
 const fr = {
   // Settings
@@ -117,7 +117,7 @@ const fr = {
 
   powerToughness: (power: string, toughness: string) => `Force / endurance : ${power}/${toughness}`,
   loyalty: (n: string) => `Loyauté : ${n}`,
-  printing: (set: string, code: string, number: string) => `${set} (${code.toUpperCase()}) n° ${number}`,
+  printing: (set: string, code: string, number: string) => `${set} (${code.toUpperCase()}) n°\u00a0${number}`,
   noPrice: 'Prix indisponible',
   estimated: 'estimé',
   conditions: {
@@ -144,7 +144,23 @@ const fr = {
   fromCollection: 'Depuis ma collection',
   seeDeck: 'Voir le deck',
   editCard: 'Modifier ou supprimer',
-  filters: 'Type et couleur',
+  menu: 'Menu',
+  collectionTab: 'Collection',
+  decksTab: 'Decks',
+  more: 'Plus',
+  less: 'Moins',
+  otherLanguages: 'Autres langues',
+  filters: (n: number) => `Trier et filtrer${n ? ` (${n})` : ''}`,
+  sort: 'Trier par',
+  sorts: { recent: 'Derniers changements', name: 'Nom', price: 'Prix', mana: 'Coût de mana' } as Record<Sort, string>,
+  asPictures: 'Voir en images',
+  asList: 'Voir en liste',
+  copies: (name: string, n: number) => `${name}, ${n} ${n > 1 ? 'exemplaires' : 'exemplaire'}`,
+  toFix: (n: number) => `${n} ${n > 1 ? 'cartes à corriger, signalées' : 'carte à corriger, signalée'} dans la liste.`,
+  typeNames: {
+    creature: 'Créature', planeswalker: 'Planeswalker', battle: 'Bataille', instant: 'Éphémère', sorcery: 'Rituel',
+    artifact: 'Artefact', enchantment: 'Enchantement', land: 'Terrain', other: 'Autre',
+  } as Record<string, string>,
   clearFilters: 'Effacer les filtres',
   cardType: 'Type',
   color: 'Couleur',
@@ -367,7 +383,23 @@ const en: typeof fr = {
   fromCollection: 'From my collection',
   seeDeck: 'See the deck',
   editCard: 'Change or remove',
-  filters: 'Type and color',
+  menu: 'Menu',
+  collectionTab: 'Collection',
+  decksTab: 'Decks',
+  more: 'More',
+  less: 'Less',
+  otherLanguages: 'Other languages',
+  filters: (n) => `Sort and filter${n ? ` (${n})` : ''}`,
+  sort: 'Sort by',
+  sorts: { recent: 'Last changes', name: 'Name', price: 'Price', mana: 'Mana cost' },
+  asPictures: 'Show pictures',
+  asList: 'Show a list',
+  copies: (name, n) => `${name}, ${n} ${n > 1 ? 'copies' : 'copy'}`,
+  toFix: (n) => `${n} ${n > 1 ? 'cards to fix, pointed out' : 'card to fix, pointed out'} in the list.`,
+  typeNames: {
+    creature: 'Creature', planeswalker: 'Planeswalker', battle: 'Battle', instant: 'Instant', sorcery: 'Sorcery',
+    artifact: 'Artifact', enchantment: 'Enchantment', land: 'Land', other: 'Other',
+  },
   clearFilters: 'Clear the filters',
   cardType: 'Type',
   color: 'Color',
@@ -463,6 +495,8 @@ function complete(words: typeof fr, locale: string) {
     euros,
     price: (p: Price): string =>
       p.eur_cents === null ? words.noPrice : euros(p.eur_cents) + (p.estimated ? ` (${words.estimated})` : ''),
+    /** For lists, where most prices are estimated. */
+    shortPrice: (p: Price): string => (p.eur_cents === null ? words.noPrice : (p.estimated ? '≈ ' : '') + euros(p.eur_cents)),
     date: (when: string | number): string => new Date(when).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }),
     /** A symbol in words: "G/W" is green or white. */
     symbol: (code: string): string => code.split('/').map((c) => words.symbols[c] ?? c).join(` ${words.or} `),

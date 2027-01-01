@@ -1,13 +1,15 @@
 import { useMutation } from '@tanstack/react-query';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { type ReactNode, useMemo, useState } from 'react';
 import { SectionList, View } from 'react-native';
 
-import { api, type Board, type Card, codeOf } from '@/api/client';
-import { addCopies, boards, type DeckEditor, type Face, faceOf, isBasic, moveCopies, neededByCard, sizeOf, typeOf, typeOrder } from '@/lib/decks';
+import { api, type Board, type Card, codeOf, type DeckProblem } from '@/api/client';
+import { addCopies, boards, boardsFor, type DeckEditor, type Face, faceOf, isBasic, moveCopies, neededByCard, sizeOf, typeOf, typeOrder } from '@/lib/decks';
 import { useCollection, useRemoveDeck } from '@/lib/queries';
 import { cardName, copiesByCard } from '@/lib/rows';
 import { useTexts } from '@/lib/settings';
+import type { Texts } from '@/lib/texts';
+import { useWide } from '@/lib/view';
 import { CardDetails, CardRow, Stepper } from '@/ui/card-row';
 import { Curve } from '@/ui/curve';
 import { FindCard, useFinder } from '@/ui/find-card';
@@ -45,6 +47,12 @@ function Editor({ editor }: { editor: DeckEditor }) {
     return has < asked ? t.owned(has, asked) : '';
   };
 
+  const warnings = new Map<string, string>();
+  for (const p of deck.problems) if (p.scryfall_id) warnings.set(p.scryfall_id, [warnings.get(p.scryfall_id), problemText(t, p, faces)].filter(Boolean).join('\n'));
+
+  const wide = useWide();
+  const curve = deck.stats.curve.some((n) => n > 0) ? <Curve counts={deck.stats.curve} /> : null;
+
   const count = (some: Line[]) => some.reduce((n, l) => n + l.quantity, 0);
 
   const sections: Section[] = boards.flatMap((board) => {
@@ -57,42 +65,53 @@ function Editor({ editor }: { editor: DeckEditor }) {
   });
 
   return (
-    <SectionList
-      sections={sections}
-      keyExtractor={(l) => l.board + l.id}
-      renderSectionHeader={({ section }) => (
-        <View role="heading" style={{ paddingTop: 12 }}>
-          <Label tone="strong">{section.title}</Label>
-        </View>
-      )}
-      renderItem={({ item }) => (
-        <CardLine line={item} editor={editor} owned={owned(item)} open={open === item.board + item.id} onOpen={(o) => setOpen(o ? item.board + item.id : '')} />
-      )}
-      ListHeaderComponent={
-        <Header editor={editor} faces={faces} size={sizeOf(content)} onNew={(id, face) => setFresh((f) => ({ ...f, [id]: face }))} />
-      }
-      stickySectionHeadersEnabled={false}
-      keyboardShouldPersistTaps="handled"
-      contentContainerStyle={[styles.page, { gap: 8 }]}
-    />
+    <>
+      <Stack.Screen options={{ title: content.name }} />
+      <SectionList
+        sections={sections}
+        keyExtractor={(l) => l.board + l.id}
+        renderSectionHeader={({ section }) => (
+          <View role="heading" style={{ paddingTop: 12 }}>
+            <Label tone="strong">{section.title}</Label>
+          </View>
+        )}
+        renderItem={({ item }) => (
+          <CardLine line={item} editor={editor} owned={owned(item)} warning={warnings.get(item.id)} open={open === item.board + item.id} onOpen={(o) => setOpen(o ? item.board + item.id : '')} />
+        )}
+        // On a phone the cards come first.
+        ListFooterComponent={wide ? undefined : <View style={{ paddingTop: 12 }}>{curve}</View>}
+        ListHeaderComponent={
+          <Header editor={editor} curve={wide ? curve : null} size={sizeOf(content)} onNew={(id, face) => setFresh((f) => ({ ...f, [id]: face }))} />
+        }
+        stickySectionHeadersEnabled={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[styles.page, { gap: 8 }]}
+      />
+    </>
   );
 }
 
-type HeaderProps = { editor: DeckEditor; faces: Record<string, Face>; size: number; onNew: (id: string, face: Face) => void };
+const problemText = (t: Texts, p: DeckProblem, faces: Record<string, Face>) =>
+  t.problem(p.code, faces[p.scryfall_id ?? '']?.name ?? t.withdrawn, p.count ?? 0, p.limit ?? 0);
 
-function Header({ editor, faces, size, onNew }: HeaderProps) {
+type HeaderProps = { editor: DeckEditor; curve: ReactNode; size: number; onNew: (id: string, face: Face) => void };
+
+function Header({ editor, curve, size, onNew }: HeaderProps) {
   const t = useTexts();
   const { deck, content } = editor;
   const [panel, setPanel] = useState<'add' | 'edit' | 'text' | 'remove' | null>(null);
+  const [more, setMore] = useState(false);
   const toggle = (p: typeof panel) => setPanel(panel === p ? null : p);
   const text = useMutation({ mutationFn: () => api.exportDeck(deck.id) });
   const remove = useRemoveDeck(deck.id);
   const { stats, problems } = deck;
+  // Those of a card are said on its row.
+  const general = problems.filter((p) => !p.scryfall_id);
+  const toFix = new Set(problems.map((p) => p.scryfall_id).filter(Boolean)).size;
 
   return (
     <View style={{ gap: 16 }}>
       <View>
-        <Label tone="title">{content.name}</Label>
         <Label tone="muted">{[t.formats[content.format], t.cardCount(size), editor.saving ? t.saving : ''].filter(Boolean).join(', ')}</Label>
         <Label tone="muted">{t.deckValue(t.euros(stats.total_eur_cents), stats.estimated_copies, stats.unpriced_copies)}</Label>
       </View>
@@ -100,15 +119,28 @@ function Header({ editor, faces, size, onNew }: HeaderProps) {
       <View style={styles.line}>
         <Button label={t.fromCollection} onPress={() => router.push({ pathname: '/build/[id]', params: { id: deck.id } })} />
         <Button label={panel === 'add' ? t.closeAdd : t.addToDeck} kind="plain" onPress={() => toggle('add')} />
-        <Button label={t.editDeck} kind="plain" onPress={() => toggle('edit')} />
         <Button
-          label={t.exportDeck}
+          label={more ? t.less : t.more}
           kind="plain"
-          busy={text.isPending}
-          onPress={() => (panel === 'text' ? setPanel(null) : text.mutate(undefined, { onSettled: () => setPanel('text') }))}
+          expanded={more}
+          onPress={() => {
+            setMore(!more);
+            if (panel !== 'add') setPanel(null);
+          }}
         />
-        <Button label={t.removeDeck} kind="danger" onPress={() => toggle('remove')} />
       </View>
+      {more ? (
+        <View style={styles.line}>
+          <Button label={t.editDeck} kind="plain" onPress={() => toggle('edit')} />
+          <Button
+            label={t.exportDeck}
+            kind="plain"
+            busy={text.isPending}
+            onPress={() => (panel === 'text' ? setPanel(null) : text.mutate(undefined, { onSettled: () => setPanel('text') }))}
+          />
+          <Button label={t.removeDeck} kind="danger" onPress={() => toggle('remove')} />
+        </View>
+      ) : null}
       {panel === 'add' ? <AddPanel editor={editor} onNew={onNew} /> : null}
       {panel === 'edit' ? <EditPanel editor={editor} onDone={() => setPanel(null)} /> : null}
       {panel === 'text' && text.data !== undefined ? (
@@ -127,12 +159,12 @@ function Header({ editor, faces, size, onNew }: HeaderProps) {
       ) : null}
       {problems.length ? (
         <Notice>
-          {problems.map((p) => t.problem(p.code, faces[p.scryfall_id ?? '']?.name ?? t.withdrawn, p.count ?? 0, p.limit ?? 0)).join('\n')}
+          {[...general.map((p) => problemText(t, p, {})), toFix ? t.toFix(toFix) : ''].filter(Boolean).join('\n')}
         </Notice>
       ) : deck.format !== 'casual' ? (
         <Label tone="muted">{t.legal(t.formats[deck.format])}</Label>
       ) : null}
-      {stats.curve.some((n) => n > 0) ? <Curve counts={stats.curve} /> : null}
+      {curve}
     </View>
   );
 }
@@ -176,7 +208,7 @@ function AddPanel({ editor, onNew }: { editor: DeckEditor; onNew: HeaderProps['o
   };
   return (
     <>
-      <Choice label={t.board} value={board} options={boards.map((value) => ({ value, label: t.boards[value] }))} onChange={setBoard} />
+      <Choice label={t.board} value={board} options={boardsFor(editor.content.format, editor.content.cards).map((value) => ({ value, label: t.boards[value] }))} onChange={setBoard} />
       {added ? <Notice>{added}</Notice> : null}
       {found ? (
         <>
@@ -203,9 +235,9 @@ function AddPanel({ editor, onNew }: { editor: DeckEditor; onNew: HeaderProps['o
   );
 }
 
-type CardLineProps = { line: Line; editor: DeckEditor; owned?: string; open: boolean; onOpen: (open: boolean) => void };
+type CardLineProps = { line: Line; editor: DeckEditor; owned?: string; warning?: string; open: boolean; onOpen: (open: boolean) => void };
 
-function CardLine({ line, editor, owned = '', open, onOpen }: CardLineProps) {
+function CardLine({ line, editor, owned = '', warning, open, onOpen }: CardLineProps) {
   const t = useTexts();
   const { id, board, face, card } = line;
   return (
@@ -214,14 +246,15 @@ function CardLine({ line, editor, owned = '', open, onOpen }: CardLineProps) {
       name={face?.name}
       mana={face?.mana}
       lines={[owned]}
+      warning={warning}
       right={<Stepper name={face?.name ?? t.withdrawn} quantity={line.quantity} onStep={(n) => editor.edit((c) => addCopies(c, id, board, n))} />}
       open={open}
-      onToggle={() => onOpen(!open)}>
+      onPress={() => onOpen(!open)}>
       {card ? <CardDetails card={card} /> : null}
       <Choice
         label={t.board}
         value={board}
-        options={boards.map((value) => ({ value, label: t.boards[value] }))}
+        options={boardsFor(editor.content.format, editor.content.cards).map((value) => ({ value, label: t.boards[value] }))}
         onChange={(to) => {
           editor.edit((c) => moveCopies(c, id, board, to));
           onOpen(false);

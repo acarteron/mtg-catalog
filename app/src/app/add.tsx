@@ -10,31 +10,30 @@ export default function Add() {
   const finder = useFinder();
   const [found, setFound] = useState<{ card: Card; asked: string; sure: boolean } | null>(null);
   const [added, setAdded] = useState('');
+  if (found) {
+    return (
+      <AddForm
+        {...found}
+        onCancel={() => setFound(null)}
+        onAdded={(text) => {
+          setAdded(text);
+          setFound(null);
+          finder.next();
+        }}
+      />
+    );
+  }
   return (
     <ScrollView keyboardShouldPersistTaps="handled">
       <View style={styles.page}>
-        {found ? (
-          <AddForm
-            {...found}
-            onCancel={() => setFound(null)}
-            onAdded={(text) => {
-              setAdded(text);
-              setFound(null);
-              finder.next();
-            }}
-          />
-        ) : (
-          <>
-            {added ? <Notice>{added}</Notice> : null}
-            <FindCard
-              finder={finder}
-              onFound={(card, asked, sure) => {
-                setAdded('');
-                setFound({ card, asked, sure });
-              }}
-            />
-          </>
-        )}
+        {added ? <Notice>{added}</Notice> : null}
+        <FindCard
+          finder={finder}
+          onFound={(card, asked, sure) => {
+            setAdded('');
+            setFound({ card, asked, sure });
+          }}
+        />
       </View>
     </ScrollView>
   );
