@@ -15,15 +15,25 @@ fn why(names: &[&str]) -> Vec<(String, String)> {
 #[test]
 fn a_deck_is_refused_with_the_name_of_each_card_not_played_in_full() {
     assert_eq!(
-        why(&["Forest", "Grizzly Bears", "Llanowar Elves", "Manalith"]),
+        why(&[
+            "Forest",
+            "Grizzly Bears",
+            "Sol Ring",
+            "Serra Angel",
+            "Counterspell"
+        ]),
         []
     );
     let bad = [
-        "Serra Angel",    // keywords: M2
-        "Lightning Bolt", // not a permanent
-        "Sol Ring",       // two mana at once
-        "Fireball",       // X
-        "Nonsense",       // a power that is not a number
+        "Fireball",          // X
+        "Nonsense",          // a power that is not a number
+        "Two Friends",       // the second target is not the first one
+        "Kind Stone",        // a mana ability that does something else
+        "Ballad",            // a legendary sorcery: CR 205.4e
+        "Guttersnipe",       // a trigger
+        "Lightning Greaves", // an equipment
+        "Electrickery",      // overload
+        "Fireblast",         // another way to pay
     ];
     let refused = why(&[&["Forest"], &bad[..]].concat());
     let names: Vec<&str> = refused.iter().map(|(n, _)| n.as_str()).collect();
@@ -50,7 +60,7 @@ fn a_sideboard_may_hold_anything() {
     let mut s = setup([&[("Forest", 40)], &[("Plains", 40)]], 1);
     s.seats[0].piles.push(Pile {
         card: Some(Card {
-            scryfall_id: "id Lightning Bolt".into(),
+            scryfall_id: "id Guttersnipe".into(),
             ..Default::default()
         }),
         count: 4,

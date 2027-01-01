@@ -1,0 +1,95 @@
+Lightning Bolt	{R}	Instant		R	Lightning Bolt deals 3 damage to any target.
+Counterspell	{U}{U}	Instant		U	Counter target spell.
+Flame Slash	{R}	Sorcery		R	Flame Slash deals 4 damage to target creature.
+Faithless Looting	{R}	Sorcery		R	Draw two cards, then discard two cards.|Flashback {2}{R} (You may cast this card from your graveyard for its flashback cost. Then exile it.)
+Think Twice	{1}{U}	Instant		U	Draw a card.|Flashback {2}{U} (You may cast this card from your graveyard for its flashback cost. Then exile it.)
+Vapor Snag	{U}	Instant		U	Return target creature to its owner's hand. Its controller loses 1 life.
+Essence Scatter	{1}{U}	Instant		U	Counter target creature spell.
+Fiery Cannonade	{2}{R}	Instant		R	Fiery Cannonade deals 2 damage to each non-Pirate creature.
+Hieroglyphic Illumination	{3}{U}	Instant		U	Draw two cards.|Cycling {U} ({U}, Discard this card: Draw a card.)
+Preordain	{U}	Sorcery		U	Scry 2, then draw a card. (To scry 2, look at the top two cards of your library, then put any number of them on the bottom and the rest on top in any order.)
+Mogg Fanatic	{R}	Creature -- Goblin	1/1	R	Sacrifice this creature: It deals 1 damage to any target.
+Merfolk Looter	{1}{U}	Creature -- Merfolk Rogue	1/1	U	{T}: Draw a card, then discard a card.
+Prodigal Pyromancer	{2}{R}	Creature -- Human Wizard	1/1	R	{T}: This creature deals 1 damage to any target.
+Illvoi Galeblade	{U}	Creature -- Jellyfish Warrior	1/1	U	Flash|Flying|{2}, Sacrifice this creature: Draw a card.
+Highland Lake		Land			This land enters tapped.|{T}: Add {U} or {R}.
+Lonely Sandbar		Land			This land enters tapped.|{T}: Add {U}.|Cycling {U} ({U}, Discard this card: Draw a card.)
+Forgotten Cave		Land			This land enters tapped.|{T}: Add {R}.|Cycling {R} ({R}, Discard this card: Draw a card.)
+Island		Basic Land -- Island			({T}: Add {U}.)
+Mountain		Basic Land -- Mountain			({T}: Add {R}.)
+Healer's Hawk	{W}	Creature -- Bird	1/1	W	Flying|Lifelink (Damage dealt by this creature also causes you to gain that much life.)
+Slippery Bogle	{G/U}	Creature -- Beast	1/1	GU	Hexproof (This creature can't be the target of spells or abilities your opponents control.)
+Seal of Cleansing	{1}{W}	Enchantment		W	Sacrifice this enchantment: Destroy target artifact or enchantment.
+Elvish Mystic	{G}	Creature -- Elf Druid	1/1	G	{T}: Add {G}.
+Fencing Ace	{1}{W}	Creature -- Human Soldier	1/1	W	Double strike (This creature deals both first-strike and regular combat damage.)
+Guardian of the Guildpact	{3}{W}	Creature -- Spirit	2/3	W	Protection from monocolored
+Seraph of Dawn	{2}{W}{W}	Creature -- Angel	2/4	W	Flying, lifelink
+Cathar Commando	{1}{W}	Creature -- Human Soldier	3/1	W	Flash|{1}, Sacrifice this creature: Destroy target artifact or enchantment.
+Thornweald Archer	{1}{G}	Creature -- Elf Archer	2/1	G	Reach (This creature can block creatures with flying.)|Deathtouch (Any amount of damage this deals to a creature is enough to destroy it.)
+Elfhame Wurm	{4}{G}	Creature -- Wurm	5/4	G	Vigilance, trample
+Giant Growth	{G}	Instant		G	Target creature gets +3/+3 until end of turn.
+Prey Upon	{G}	Sorcery		G	Target creature you control fights target creature you don't control. (Each deals damage equal to its power to the other.)
+Cloudshift	{W}	Instant		W	Exile target creature you control, then return that card to the battlefield under your control.
+Warren Elder	{1}{W}	Creature -- Rabbit Cleric	2/2	W	{3}{W}: Creatures you control get +1/+1 until end of turn.
+Tranquil Expanse		Land			This land enters tapped.|{T}: Add {G} or {W}.
+Forest		Basic Land -- Forest			({T}: Add {G}.)
+Plains		Basic Land -- Plains			({T}: Add {W}.)
+Swamp		Basic Land -- Swamp			({T}: Add {B}.)
+Dai Li Censor	{1}{B}	Creature -- Human Soldier Advisor	2/1	B	{1}, Sacrifice another creature: This creature gets +2/+2 until end of turn. Activate only once each turn.
+Zuran Enchanter	{1}{U}	Creature -- Human Wizard	1/1	U	{2}{B}, {T}: Target player discards a card. Activate only during your turn.
+Thrill of Possibility	{1}{R}	Instant		R	As an additional cost to cast this spell, discard a card.|Draw two cards.
+Rancid Rats	{1}{B}	Creature -- Zombie Rat	1/1	B	Skulk (This creature can't be blocked by creatures with greater power.)|Deathtouch (Any amount of damage this deals to a creature is enough to destroy it.)
+Bladetusk Boar	{3}{R}	Creature -- Boar	3/2	R	Intimidate (This creature can't be blocked except by artifact creatures and/or creatures that share a color with it.)
+Riding Red Hare	{2}{W}	Sorcery		W	Target creature gets +3/+3 and gains horsemanship until end of turn. (It can't be blocked except by creatures with horsemanship.)
+Deadly Insect	{4}{G}	Creature -- Insect	6/1	G	Shroud (This creature can't be the target of spells or abilities.)
+Pillar of Light	{2}{W}	Instant		W	Exile target creature with toughness 4 or greater.
+Shore Up	{U}	Instant		U	Target creature you control gets +1/+1 and gains hexproof until end of turn. Untap it. (It can't be the target of spells or abilities your opponents control.)
+Goblin Trailblazer	{1}{R}	Creature -- Goblin Pirate	2/1	R	Menace (This creature can't be blocked except by two or more creatures.)
+Dwarven Grunt	{R}	Creature -- Dwarf	1/1	R	Mountainwalk (This creature can't be blocked as long as defending player controls a Mountain.)
+Typhoid Rats	{B}	Creature -- Rat	1/1	B	Deathtouch (Any amount of damage this deals to a creature is enough to destroy it.)
+Murder	{1}{B}{B}	Instant		B	Destroy target creature.
+Doom Blade	{1}{B}	Instant		B	Destroy target nonblack creature.
+Diabolic Edict	{1}{B}	Instant		B	Target player sacrifices a creature of their choice.
+Village Rites	{B}	Instant		B	As an additional cost to cast this spell, sacrifice a creature.|Draw two cards.
+Deep Analysis	{3}{U}	Sorcery		U	Target player draws two cards.|Flashback--{1}{U}, Pay 3 life. (You may cast this card from your graveyard for its flashback cost. Then exile it.)
+Dispel	{U}	Instant		U	Counter target instant spell.
+Feeling of Dread	{1}{W}	Instant		W	Tap up to two target creatures.|Flashback {1}{U} (You may cast this card from your graveyard for its flashback cost. Then exile it.)
+Dual Shot	{R}	Instant		R	Dual Shot deals 1 damage to each of up to two target creatures.
+Sanitarium Skeleton	{B}	Creature -- Skeleton	1/2	B	{2}{B}: Return this card from your graveyard to your hand.
+Persistent Specimen	{B}	Creature -- Skeleton	1/1	B	{2}{B}: Return this card from your graveyard to the battlefield tapped.
+Blood Pet	{B}	Creature -- Thrull	1/1	B	Sacrifice this creature: Add {B}.
+Skirk Prospector	{R}	Creature -- Goblin	1/1	R	Sacrifice a Goblin: Add {R}.
+Fog	{G}	Instant		G	Prevent all combat damage that would be dealt this turn.
+Darksteel Myr	{3}	Artifact Creature -- Myr	0/1		Indestructible (Damage and effects that say "destroy" don't destroy this creature. If its toughness is 0 or less, it still dies.)
+Crash Through	{R}	Sorcery		R	Creatures you control gain trample until end of turn. (Each of those creatures can deal excess combat damage to the player or planeswalker it's attacking.)|Draw a card.
+Raise Dead	{B}	Sorcery		B	Return target creature card from your graveyard to your hand.
+Duskrider Falcon	{1}{W}	Creature -- Bird	1/1	W	Flying, protection from black
+Tundra Wolves	{W}	Creature -- Wolf	1/1	W	First strike (This creature deals combat damage before creatures without first strike.)
+Venomous Changeling	{2}{B}	Creature -- Shapeshifter	1/3	B	Changeling (This card is every creature type.)|Deathtouch
+Assault Strobe	{R}	Sorcery		R	Target creature gains double strike until end of turn. (It deals both first-strike and regular combat damage.)
+Warlord's Fury	{R}	Sorcery		R	Creatures you control gain first strike until end of turn.|Draw a card.
+Words of Wisdom	{1}{U}	Instant		U	You draw two cards, then each other player draws a card.
+Innocent Blood	{B}	Sorcery		B	Each player sacrifices a creature of their choice.
+Grasp of Darkness	{B}{B}	Instant		B	Target creature gets -4/-4 until end of turn.
+Renegade Tactics	{R}	Sorcery		R	Target creature can't block this turn.|Draw a card.
+Nature's Claim	{G}	Instant		G	Destroy target artifact or enchantment. Its controller gains 4 life.
+Executioner's Capsule	{B}	Artifact		B	{1}{B}, {T}, Sacrifice this artifact: Destroy target nonblack creature.
+Torch Courier	{R}	Creature -- Goblin	1/1	R	Haste|Sacrifice this creature: Another target creature gains haste until end of turn.
+Zookeeper Mechan	{1}{R}	Artifact Creature -- Robot	1/3	R	{T}: Add {R}.|{6}{R}: Target creature you control gets +4/+0 until end of turn. Activate only as a sorcery.
+Bladebrand	{1}{B}	Instant		B	Target creature gains deathtouch until end of turn.|Draw a card.
+Severed Legion	{1}{B}{B}	Creature -- Zombie	2/2	B	Fear (This creature can't be blocked except by artifact creatures and/or black creatures.)
+Soltari Foot Soldier	{W}	Creature -- Soltari Soldier	1/1	W	Shadow (This creature can block or be blocked by only creatures with shadow.)
+Crippling Chill	{2}{U}	Instant		U	Tap target creature. It doesn't untap during its controller's next untap step.|Draw a card.
+Kobolds of Kher Keep	{0}	Creature -- Kobold	0/1	R	
+Simic Charm	{G}{U}	Instant		GU	Choose one --|• Target creature gets +3/+3 until end of turn.|• Permanents you control gain hexproof until end of turn.|• Return target creature to its owner's hand.
+Funeral Charm	{B}	Instant		B	Choose one --|• Target player discards a card.|• Target creature gets +2/-1 until end of turn.|• Target creature gains swampwalk until end of turn. (It can't be blocked as long as defending player controls a Swamp.)
+Hearth Charm	{R}	Instant		R	Choose one --|• Destroy target artifact creature.|• Attacking creatures get +1/+0 until end of turn.|• Target creature with power 2 or less can't be blocked this turn.
+Cast into the Fire	{1}{R}	Instant		R	Choose one --|• Cast into the Fire deals 1 damage to each of up to two target creatures.|• Exile target artifact.
+Blue Elemental Blast	{U}	Instant		U	Choose one --|• Counter target red spell.|• Destroy target red permanent.
+Invisible Stalker	{1}{U}	Creature -- Human Rogue	1/1	U	Hexproof (This creature can't be the target of spells or abilities your opponents control.)|This creature can't be blocked.
+Flood of Recollection	{U}{U}	Sorcery		U	Return target instant or sorcery card from your graveyard to your hand. Exile Flood of Recollection.
+
+Lightning Greaves	{2}	Artifact -- Equipment			Equipped creature has haste and shroud. (It can't be the target of spells or abilities.)|Equip {0}
+Electrickery	{R}	Instant		R	Electrickery deals 1 damage to target creature you don't control.|Overload {1}{R} (You may cast this spell for its overload cost. If you do, change "target" in its text to "each.")
+Fireblast	{4}{R}{R}	Instant		R	You may sacrifice two Mountains rather than pay this spell's mana cost.|Fireblast deals 4 damage to any target.
+Guttersnipe	{2}{R}	Creature -- Goblin Shaman	2/2	R	Whenever you cast an instant or sorcery spell, this creature deals 2 damage to each opponent.

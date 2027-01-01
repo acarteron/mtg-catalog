@@ -9,14 +9,39 @@ mod nouns;
 use crate::ir::*;
 use crate::lexer::{BULLET, DASH, Tok, Token, lex};
 use std::collections::BTreeSet;
+use std::sync::LazyLock;
+
+/// CR 205.3m, then 205.3g to 205.3q, one word per line.
+const CREATURE_TYPES: &str = include_str!("creature_types.txt");
+const OTHER_SUBTYPES: &str = include_str!("other_subtypes.txt");
+
+/// In lower case.
+pub fn is_creature_type(word: &str) -> bool {
+    CREATURE_TYPES.lines().any(|t| t == word)
+}
 
 /// The subtypes that exist, learnt from type lines: "Goblins" is a noun only if some card is one.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Lexicon {
     subtypes: BTreeSet<String>,
 }
 
 impl Lexicon {
+    /// The subtypes listed by the rules.
+    pub fn known() -> &'static Lexicon {
+        static KNOWN: LazyLock<Lexicon> = LazyLock::new(|| Lexicon {
+            subtypes: (CREATURE_TYPES.lines().chain(OTHER_SUBTYPES.lines()))
+                .map(str::to_string)
+                .collect(),
+        });
+        &KNOWN
+    }
+
+    /// In lower case.
+    pub fn has(&self, subtype: &str) -> bool {
+        self.subtypes.contains(subtype)
+    }
+
     pub fn add_type_line(&mut self, type_line: &str) {
         for face in type_line.split("//") {
             if let Some((_, subs)) = face.split_once(DASH) {

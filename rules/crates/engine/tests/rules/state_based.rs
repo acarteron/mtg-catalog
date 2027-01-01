@@ -75,7 +75,8 @@ fn cr_704_5j_the_player_keeps_one_of_two_same_legends() {
         g.request().unwrap(),
         Request {
             seat: ME,
-            ask: Ask::Legend(vec![old, new])
+            ask: Ask::Legend(vec![old, new]),
+            cancel: false
         }
     );
     for bad in [vec![], vec![old, new], vec![9999]] {

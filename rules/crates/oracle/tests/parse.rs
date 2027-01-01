@@ -1,5 +1,5 @@
 use mtg_oracle::ir::*;
-use mtg_oracle::{Face, Lexicon, parse_face};
+use mtg_oracle::{Face, Lexicon, is_creature_type, parse_face};
 
 fn lexicon() -> Lexicon {
     let mut l = Lexicon::default();
@@ -440,4 +440,51 @@ fn a_spell_has_no_static_on_the_battlefield() {
 #[test]
 fn that_must_be_followed_by_a_known_noun() {
     refused("Instant", "Tap target creature. Destroy that.");
+}
+
+#[test]
+fn a_target_named_once_is_one_target() {
+    let creature = target(creatures());
+    let same = Object::Same(Box::new(creature.clone()));
+    let until = |effect| Effect::Continuous {
+        effect,
+        duration: Duration::EndOfTurn,
+    };
+    let one = Pt {
+        power: Signed::N(1),
+        toughness: Signed::N(1),
+    };
+    assert_eq!(
+        spell("Target creature gets +1/+1 and gains haste until end of turn. Untap it."),
+        vec![
+            until(Static::Pump(creature.clone(), one)),
+            until(Static::Grant(same.clone(), vec![kw("haste")])),
+            Effect::Untap(same.clone()),
+        ]
+    );
+    let hit = |source, to| Effect::Damage {
+        source,
+        amount: Amount::N(2),
+        to,
+    };
+    assert_eq!(
+        spell("Target creature deals 2 damage to you and each opponent."),
+        vec![
+            hit(creature, Object::Player(Player::You)),
+            hit(same, Object::Player(Player::EachOpponent)),
+        ]
+    );
+}
+
+#[test]
+fn every_subtype_of_the_rules_is_known() {
+    let face = Face {
+        name: "Cannonade",
+        type_line: "Instant",
+        text: "Cannonade deals 2 damage to each non-Pirate creature.",
+    };
+    assert!(parse_face(&face, &Lexicon::default()).is_err());
+    assert!(parse_face(&face, Lexicon::known()).is_ok());
+    assert!(is_creature_type("pirate") && is_creature_type("elf"));
+    assert!(!is_creature_type("forest") && !is_creature_type("aura"));
 }

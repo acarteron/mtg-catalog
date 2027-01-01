@@ -16,7 +16,23 @@ type Row = (
     &'static str,
     &'static str,
 );
-const CARDS: [Row; 25] = [
+const CARDS: [Row; 30] = [
+    (
+        "Odd Altar",
+        "{2}",
+        "Artifact",
+        "",
+        "",
+        "Sacrifice this artifact, Sacrifice an artifact: Draw a card.",
+    ),
+    (
+        "Tapping Rock",
+        "{2}",
+        "Artifact",
+        "",
+        "",
+        "{T}: Add {C}.\n{2}, {T}: Draw a card.",
+    ),
     (
         "Plains",
         "",
@@ -140,7 +156,102 @@ const CARDS: [Row; 25] = [
     ("Sol Ring", "{1}", "Artifact", "", "", "{T}: Add {C}{C}."),
     ("Fireball", "{X}{R}", "Creature - Ball", "1", "1", ""),
     ("Nonsense", "{1}", "Creature - Bear", "*", "2", ""),
+    (
+        "Two Friends",
+        "{1}",
+        "Instant",
+        "",
+        "",
+        "Target creature gets +1/+0 until end of turn. Another target creature gets +0/+1 until end of turn.",
+    ),
+    (
+        "Kind Stone",
+        "{1}",
+        "Artifact",
+        "",
+        "",
+        "Sacrifice this artifact: Add {B}. You gain 1 life.",
+    ),
+    (
+        "Ballad",
+        "{1}",
+        "Legendary Sorcery",
+        "",
+        "",
+        "(A reminder that says when to cast it.)\nDraw a card.",
+    ),
 ];
+
+/// Real cards, from Scryfall: name, cost, type line, power/toughness, colours, text with `|` between the
+/// lines, `--` for the long dash. After the empty line, the ones that the engine refuses.
+pub const REAL: &str = include_str!("cards.tsv");
+
+/// Blue and red, all from Pauper: burn, counterspells, flashback, abilities.
+pub const TEMPO: &[(&str, u32)] = &[
+    ("Lightning Bolt", 4),
+    ("Counterspell", 4),
+    ("Flame Slash", 3),
+    ("Faithless Looting", 2),
+    ("Think Twice", 3),
+    ("Vapor Snag", 3),
+    ("Essence Scatter", 1),
+    ("Fiery Cannonade", 2),
+    ("Hieroglyphic Illumination", 2),
+    ("Preordain", 2),
+    ("Mogg Fanatic", 4),
+    ("Merfolk Looter", 3),
+    ("Prodigal Pyromancer", 4),
+    ("Illvoi Galeblade", 3),
+    ("Highland Lake", 4),
+    ("Lonely Sandbar", 2),
+    ("Forgotten Cave", 2),
+    ("Island", 7),
+    ("Mountain", 5),
+];
+/// Green and white, all from Pauper: creatures with keywords, and what helps them.
+pub const KEYWORDS: &[(&str, u32)] = &[
+    ("Healer's Hawk", 4),
+    ("Slippery Bogle", 2),
+    ("Seal of Cleansing", 2),
+    ("Elvish Mystic", 4),
+    ("Fencing Ace", 4),
+    ("Guardian of the Guildpact", 3),
+    ("Seraph of Dawn", 3),
+    ("Cathar Commando", 3),
+    ("Thornweald Archer", 3),
+    ("Elfhame Wurm", 3),
+    ("Giant Growth", 3),
+    ("Prey Upon", 2),
+    ("Cloudshift", 2),
+    ("Warren Elder", 2),
+    ("Tranquil Expanse", 4),
+    ("Forest", 8),
+    ("Plains", 8),
+];
+
+fn real() -> impl Iterator<Item = (String, Printed)> {
+    cards(REAL)
+}
+/// By scryfall_id.
+pub fn cards(text: &str) -> impl Iterator<Item = (String, Printed)> {
+    text.lines().filter(|l| !l.is_empty()).map(|l| {
+        let l = l.replace("--", "\u{2014}");
+        let [name, cost, line, size, colours, text] = l.split('\t').collect::<Vec<_>>()[..] else {
+            panic!("{l}")
+        };
+        let (power, toughness) = size.split_once('/').unwrap_or_default();
+        let p = Printed {
+            name: name.into(),
+            mana_cost: cost.into(),
+            type_line: line.into(),
+            power: power.into(),
+            toughness: toughness.into(),
+            text: text.replace('|', "\n"),
+            colours: colours.into(),
+        };
+        (format!("id {name}"), p)
+    })
+}
 
 pub fn printed() -> BTreeMap<String, Printed> {
     CARDS
@@ -153,9 +264,11 @@ pub fn printed() -> BTreeMap<String, Printed> {
                 power: power.into(),
                 toughness: toughness.into(),
                 text: text.into(),
+                colours: "WUBRG".chars().filter(|c| cost.contains(*c)).collect(),
             };
             (format!("id {name}"), p)
         })
+        .chain(real())
         .collect()
 }
 
@@ -192,11 +305,29 @@ pub fn setup(decks: [&[(&str, u32)]; 2], shuffle: u64) -> Setup {
     }
 }
 
-/// Two decks with four of everything that is playable. ME plays first, hands are kept.
+/// Two decks with four of each playable card of `CARDS`. ME plays first, hands are kept and put away.
 pub fn start() -> Game {
-    let deck: Vec<(&str, u32)> = CARDS[..20].iter().map(|c| (c.0, 4)).collect();
+    start_with(&CARDS[..22].iter().map(|c| (c.0, 4)).collect::<Vec<_>>())
+}
+/// The same with six of each real card, and basic lands on the battlefield: enough to pay anything.
+pub fn rich() -> Game {
+    let good = REAL.split("\n\n").next().unwrap();
+    let names = good.lines().map(|l| l.split('\t').next().unwrap());
+    let names = names.chain(["Isamaru, Hound of Konda"]);
+    let mut g = start_with(&names.map(|n| (n, 6)).collect::<Vec<_>>());
+    for seat in [ME, YOU] {
+        for land in ["Plains", "Island", "Swamp", "Mountain", "Forest"] {
+            for _ in 0..5 {
+                g.bring(seat, land, Zone::Battlefield);
+            }
+        }
+    }
+    until(&mut g, ME, Step::Main1);
+    g
+}
+fn start_with(deck: &[(&str, u32)]) -> Game {
     (0..)
-        .map(|n| Game::new(&setup([&deck, &deck], n), &printed()).unwrap())
+        .map(|n| Game::new(&setup([deck, deck], n), &printed()).unwrap())
         .find(|g| g.active() == ME)
         .map(|mut g| {
             say(&mut g, Answer::Keep(vec![]));
@@ -254,9 +385,18 @@ pub fn idle(g: &mut Game) -> Vec<Event> {
         Ask::Priority(_) => Answer::Play(Play::Pass),
         Ask::Attackers(_) => Answer::Attack(vec![]),
         Ask::Blockers { .. } => Answer::Block(vec![]),
-        Ask::Divide { damage, among, .. } => Answer::Divide(vec![(among[0], damage)]),
+        Ask::Divide { damage, among, .. } => {
+            Answer::Divide(vec![(Target::Object(among[0].0), damage)])
+        }
         Ask::Legend(among) => Answer::Choose(vec![among[0]]),
         Ask::Discard { hand, count } => Answer::Choose(hand[..count].to_vec()),
+        Ask::Sacrifice { among, count } => Answer::Choose(among[..count].to_vec()),
+        Ask::Scry(cards) => Answer::Scry {
+            top: cards,
+            bottom: vec![],
+        },
+        Ask::Mode(modes) => Answer::Mode(modes[0]),
+        Ask::Targets { among, min, .. } => Answer::Target(among[..min].to_vec()),
     };
     say(g, a)
 }
@@ -265,6 +405,30 @@ pub fn both_pass(g: &mut Game) -> Vec<Event> {
     let mut all = pass(g);
     all.extend(pass(g));
     all
+}
+/// Puts the card in hand and casts it at these targets, one for each slot.
+pub fn cast(g: &mut Game, name: &str, targets: &[Target]) -> Id {
+    let seat = g.request().unwrap().seat;
+    let id = g.bring(seat, name, Zone::Hand);
+    cast_it(g, id, targets)
+}
+/// Returns its number on the stack.
+pub fn cast_it(g: &mut Game, id: Id, targets: &[Target]) -> Id {
+    play(g, Play::Cast(id));
+    for &t in targets {
+        say(g, Answer::Target(vec![t]));
+    }
+    assert!(matches!(ask(g), Ask::Priority(_)), "{:?}", ask(g));
+    *g.ids(0, Zone::Stack).last().unwrap()
+}
+pub fn object(id: Id) -> Target {
+    Target::Object(id)
+}
+pub fn targets(g: &Game) -> Vec<Target> {
+    match ask(g) {
+        Ask::Targets { among, .. } => among,
+        other => panic!("not about targets: {other:?}"),
+    }
 }
 pub fn attack(g: &mut Game, ids: &[Id]) -> Vec<Event> {
     until(g, g.active(), Step::Attackers);

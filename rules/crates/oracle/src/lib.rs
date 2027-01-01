@@ -7,4 +7,4 @@ pub mod ir;
 pub mod lexer;
 pub mod parser;
 
-pub use parser::{Face, Lexicon, ParseError, parse_face};
+pub use parser::{Face, Lexicon, ParseError, is_creature_type, parse_face};

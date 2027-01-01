@@ -389,8 +389,13 @@ impl P<'_> {
         }
         Some(
             to.into_iter()
-                .map(|to| Effect::Damage {
-                    source: source.clone(),
+                .enumerate()
+                .map(|(i, to)| Effect::Damage {
+                    source: if i == 0 {
+                        source.clone()
+                    } else {
+                        again(&source)
+                    },
                     amount: amount.clone(),
                     to,
                 })
@@ -419,9 +424,10 @@ impl P<'_> {
     /// "gets +1/+1 and gains flying until end of turn". `dated`: the duration was given before.
     fn continuous(&mut self, subject: &Object, dated: bool) -> Option<Vec<Effect>> {
         let mut parts = vec![self.continuous_part(subject)?];
+        let subject = again(subject);
         while let Some(s) = self.attempt(|p| {
             p.any(&[", and", ",", "and"]).then_some(())?;
-            p.continuous_part(subject)
+            p.continuous_part(&subject)
         }) {
             parts.push(s);
         }
@@ -596,5 +602,13 @@ impl P<'_> {
             to,
             reveal,
         })
+    }
+}
+
+/// The subject of a second verb: a target is only named once.
+fn again(o: &Object) -> Object {
+    match o {
+        Object::Target { .. } | Object::Choose(..) => Object::Same(Box::new(o.clone())),
+        o => o.clone(),
     }
 }

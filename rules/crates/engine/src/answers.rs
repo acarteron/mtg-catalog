@@ -1,7 +1,8 @@
 //! Questions and answers.
+use crate::stack::aims_well;
 use crate::{
     Answer, Ask, Event, Game, Hit, Id, Loss, MAX_HAND, Pending, Play, Refused, Request, Result,
-    Seat, Step, Target, ensure, illegal,
+    Seat, Target, Trait, ensure, illegal,
 };
 use mtg_proto::game::{ErrorCode, Zone};
 use std::collections::BTreeSet;
@@ -26,52 +27,32 @@ impl Game {
             Pending::Attackers => (active, Ask::Attackers(self.may_attack().collect())),
             Pending::Blockers => {
                 let ask = Ask::Blockers {
-                    blockers: self.may_block().collect(),
-                    attackers: self.attackers().collect(),
+                    blocks: self.may_block(),
+                    crowds: self
+                        .attackers()
+                        .filter(|&id| self.has(id, &Trait::Menace))
+                        .collect(),
                 };
                 (self.defender(), ask)
             }
-            Pending::Divide(attacker) => {
-                let ask = Ask::Divide {
-                    attacker,
-                    damage: self.power(attacker),
-                    among: self.blockers(attacker),
-                };
-                (active, ask)
-            }
+            Pending::Divide(attacker) => (active, self.division(attacker)),
             Pending::Legend(id) => (self.of(id).controller, Ask::Legend(self.namesakes(id))),
             Pending::Discard => {
                 let hand = self.ids(active, Zone::Hand).to_vec();
                 let count = hand.len() - MAX_HAND;
                 (active, Ask::Discard { hand, count })
             }
-        };
-        Some(Request { seat, ask })
-    }
-
-    fn plays(&self, seat: Seat) -> Vec<Play> {
-        let mut plays = vec![Play::Pass];
-        // CR 305.1 and 307.1: lands and creatures wait for a main phase and an empty stack.
-        if seat == self.active()
-            && matches!(self.step, Step::Main1 | Step::Main2)
-            && self.ids(0, Zone::Stack).is_empty()
-        {
-            let funds = self.funds(seat);
-            for &id in self.ids(seat, Zone::Hand) {
-                let def = self.def(id);
-                if def.land {
-                    if !self.land_played {
-                        plays.push(Play::Land(id));
-                    }
-                } else if def.cost.as_ref().is_some_and(|c| funds.pay(c)) {
-                    plays.push(Play::Cast(id));
-                }
+            Pending::Announce => {
+                let ask = self.choice(self.holder).expect("something to choose");
+                (self.holder, ask)
             }
-        }
-        for id in self.sources(seat) {
-            plays.extend(self.def(id).mana.iter().map(|&c| Play::Mana(id, c)));
-        }
-        plays
+            Pending::Choice => self.instruction_choice(),
+        };
+        Some(Request {
+            seat,
+            ask,
+            cancel: self.pending == Pending::Announce,
+        })
     }
 
     /// The game after the answer, and all that happened up to the next question. `seed` is 32 bytes that
@@ -113,17 +94,26 @@ impl Game {
                 ensure(plays.contains(play), "it cannot be done now")?;
                 match *play {
                     Play::Pass => self.pass(),
-                    play => {
+                    play @ (Play::Cast(_) | Play::Activate(..)) => self.announce(seat, play),
+                    Play::Land(id) => {
                         self.passes = 0;
-                        self.act(seat, play);
-                        self.open(seat); // CR 117.3c
+                        self.land_played = true;
+                        self.move_to(seat, id, Zone::Battlefield);
+                        self.open(seat);
+                    }
+                    Play::Mana(id, colour) => {
+                        self.passes = 0;
+                        self.tap_for_mana(seat, id, colour);
+                        self.open(seat);
                     }
                 }
             }
             (Ask::Attackers(may), Answer::Attack(ids)) => {
                 some_of(ids.iter(), &may)?;
                 for &id in ids {
-                    self.happen(Event::Tapped(id));
+                    if !self.has(id, &Trait::Vigilance) {
+                        self.happen(Event::Tapped(id));
+                    }
                 }
                 for &id in ids {
                     let seat = self.defender();
@@ -133,16 +123,19 @@ impl Game {
             }
             (
                 Ask::Blockers {
-                    blockers,
-                    attackers,
+                    blocks: may,
+                    crowds,
                 },
                 Answer::Block(blocks),
             ) => {
+                let blockers: Vec<Id> = may.iter().map(|(b, _)| *b).collect();
                 some_of(blocks.iter().map(|(b, _)| b), &blockers)?;
-                ensure(
-                    blocks.iter().all(|(_, a)| attackers.contains(a)),
-                    "it does not attack",
-                )?;
+                for (b, a) in blocks {
+                    let can = may.iter().any(|(id, some)| id == b && some.contains(a));
+                    ensure(can, "it cannot block that")?;
+                    let alone = blocks.iter().filter(|(_, other)| other == a).count() == 1;
+                    ensure(!alone || !crowds.contains(a), "one blocker is not enough")?;
+                }
                 for &(id, attacker) in blocks {
                     self.happen(Event::Blocks { id, attacker });
                 }
@@ -153,16 +146,28 @@ impl Game {
                     attacker,
                     damage,
                     among,
+                    player,
                 },
                 Answer::Divide(parts),
             ) => {
-                some_of(parts.iter().map(|(id, _)| id), &among)?;
+                let blockers = among.iter().map(|(id, _)| Target::Object(*id));
+                let may: Vec<Target> = blockers.chain(player.map(Target::Player)).collect();
+                some_of(parts.iter().map(|(t, _)| t), &may)?;
                 let total: u64 = parts.iter().map(|(_, n)| u64::from(*n)).sum();
                 ensure(total == u64::from(damage), "divide all the damage, no more")?;
+                let given = |t| parts.iter().find(|(to, _)| *to == t).map_or(0, |(_, n)| *n);
+                let lethal = among
+                    .iter()
+                    .all(|&(id, enough)| given(Target::Object(id)) >= enough);
+                // CR 702.19b
+                ensure(
+                    lethal || player.is_none_or(|p| given(Target::Player(p)) == 0),
+                    "the blockers must have lethal damage first",
+                )?;
                 let parts = parts.iter().filter(|(_, n)| *n > 0);
-                self.hits.extend(parts.map(|&(id, amount)| Hit {
+                self.hits.extend(parts.map(|&(target, amount)| Hit {
                     source: attacker,
-                    target: Target::Object(id),
+                    target,
                     amount,
                 }));
                 self.combat_damage();
@@ -176,10 +181,55 @@ impl Game {
             (Ask::Discard { hand, count }, Answer::Choose(ids)) => {
                 ensure(ids.len() == count, "not that many cards")?;
                 some_of(ids.iter(), &hand)?;
-                for &id in ids {
-                    self.move_to(seat, id, Zone::Graveyard);
+                match self.pending {
+                    Pending::Announce => {
+                        self.set_discarded(ids);
+                        self.go_on(seat);
+                    }
+                    Pending::Choice => self.chosen(ids),
+                    _ => {
+                        for &id in ids {
+                            self.bury(id);
+                        }
+                        self.end_turn();
+                    }
                 }
-                self.end_turn();
+            }
+            (Ask::Sacrifice { among, count }, Answer::Choose(ids)) => {
+                ensure(ids.len() == count, "not that many permanents")?;
+                some_of(ids.iter(), &among)?;
+                if self.pending == Pending::Choice {
+                    self.chosen(ids);
+                } else {
+                    self.set_sacrificed(ids);
+                    self.go_on(seat);
+                }
+            }
+            (Ask::Mode(modes), Answer::Mode(mode)) => {
+                ensure(modes.contains(mode), "this mode cannot be chosen")?;
+                self.set_mode(*mode);
+                self.go_on(seat);
+            }
+            (
+                Ask::Targets {
+                    among, min, max, ..
+                },
+                Answer::Target(aims),
+            ) => {
+                aims_well(aims, &among, min, max)?;
+                self.aim(aims.clone());
+                self.go_on(seat);
+            }
+            (Ask::Scry(cards), Answer::Scry { top, bottom }) => {
+                let all = top.len() + bottom.len();
+                ensure(all == cards.len(), "put them all back")?;
+                some_of(top.iter().chain(bottom), &cards)?;
+                self.scried(seat, top, bottom);
+            }
+            (_, Answer::Cancel) => {
+                ensure(self.pending == Pending::Announce, "nothing to take back")?;
+                self.announced = None;
+                self.pending = Pending::Priority;
             }
             _ => return illegal("it does not answer the question"),
         }
@@ -206,27 +256,10 @@ impl Game {
         }
         Ok(())
     }
-
-    fn act(&mut self, seat: Seat, play: Play) {
-        match play {
-            Play::Pass => unreachable!("handled by the caller"),
-            Play::Land(id) => {
-                self.land_played = true;
-                self.move_to(seat, id, Zone::Battlefield);
-            }
-            Play::Cast(id) => {
-                // CR 601.2: on the stack first, then paid.
-                let cost = self.def(id).cost.clone().expect("it can be cast");
-                self.move_to(seat, id, Zone::Stack);
-                self.pay(seat, &cost);
-            }
-            Play::Mana(id, colour) => self.tap_for_mana(seat, id, colour),
-        }
-    }
 }
 
 /// Only what is offered, and nothing twice.
-fn some_of<'a>(ids: impl Iterator<Item = &'a Id>, may: &[Id]) -> Result<()> {
+fn some_of<'a, T: Ord + 'a>(ids: impl Iterator<Item = &'a T>, may: &[T]) -> Result<()> {
     let mut seen = BTreeSet::new();
     for id in ids {
         ensure(may.contains(id), "it cannot be chosen")?;
