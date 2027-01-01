@@ -5,6 +5,7 @@
 
 mod actions;
 mod chance;
+pub mod rules;
 mod view;
 
 use mtg_proto::engine::Setup;
@@ -15,8 +16,8 @@ use std::collections::BTreeMap;
 use chance::Chance;
 
 /// Objects are designated by number, never by reference. One that changes zone gets a new number.
-type Id = u32;
-type Seat = u32;
+pub type Id = u32;
+pub type Seat = u32;
 
 const MAX_OBJECTS: usize = 2000;
 const HAND_SIZE: usize = 7;
@@ -378,8 +379,10 @@ impl Table {
                 );
             }
             let mut up = o.attached_to;
-            for _ in 0..self.objects.len() {
+            let mut left = self.objects.len();
+            while up != 0 && left > 0 {
                 up = self.objects.get(&up).map_or(0, |o| o.attached_to);
+                left -= 1;
             }
             assert_eq!(up, 0, "object {id} is attached in a circle");
         }

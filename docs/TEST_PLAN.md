@@ -202,6 +202,12 @@ Import bulk (fixture reduite):
 - Un mode ou une capacite accordee non compris fait refuser toute la carte.
 - Toute carte mal comprise trouvee a la relecture ajoute un test avant correction.
 
+### 5.11 Moteur de regles: partie
+- Un scenario par regle, nomme d'apres son numero dans les Comprehensive Rules (`rules/crates/engine/tests/rules/`).
+- Une reponse hors des choix proposes est refusee; chaque choix propose est accepte.
+- Parties au hasard jusqu'au bout: invariants apres chaque reponse, sauvegarde relue a l'identique, aucune information cachee dans la vue ou la question d'un joueur. 200 par defaut, 10 000 avec `GAMES=10000` a la fin d'un jalon.
+- Paiement du mana compare a une recherche exhaustive.
+
 ## 6. Tests d'integration
 
 But: valider l'assemblage des modules avec dependances reelles locales.
@@ -403,7 +409,7 @@ Ordre d'execution recommande:
 - Phase 6 (deck builder): 5.6, 7.1 F5, 7.2 U5.
 - Phase 7 (jeu temps reel): 5.7, 6.4-6.5, 7.1 F6, 7.2 U6.
 - Phase 7b (Horde): 6.4 bis.
-- Phase 9 (moteur de regles): 5.10 et `docs/ENGINE.md` section 11.
+- Phase 9 (moteur de regles): 5.10, 5.11 et `docs/ENGINE.md` section 11.
 - Phase 8 (durcissement): non regression complet + smoke deploy + backup/restauration.
 
 ## 12. Livrables test

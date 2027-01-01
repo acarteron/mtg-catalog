@@ -14,12 +14,12 @@ const LIMIT: i32 = 1_000_000;
 
 /// Where and how a card arrives.
 #[derive(Default, Clone, Copy)]
-struct Arrival {
-    first: bool,
-    face_down: bool,
-    tapped: bool,
-    x: u32,
-    y: u32,
+pub(crate) struct Arrival {
+    pub(crate) first: bool,
+    pub(crate) face_down: bool,
+    pub(crate) tapped: bool,
+    pub(crate) x: u32,
+    pub(crate) y: u32,
 }
 
 fn happened(kind: Kind) -> Happened {
@@ -487,7 +487,7 @@ impl Table {
 
     // ---- moves ----
 
-    fn relocate(&mut self, seat: Seat, id: Id, to: Zone, how: Arrival) -> Motion {
+    pub(crate) fn relocate(&mut self, seat: Seat, id: Id, to: Zone, how: Arrival) -> Motion {
         let old = self.remove(id);
         let mut motion = Motion {
             owner: old.owner,
@@ -619,7 +619,7 @@ impl Table {
 
     // ---- start of the game ----
 
-    fn take_mulligan(&mut self, seat: Seat, chance: &mut Chance) -> Result<Happened> {
+    pub(crate) fn take_mulligan(&mut self, seat: Seat, chance: &mut Chance) -> Result<Happened> {
         let taken = self.player(seat).mulligans as usize;
         let next = match Mulligan::try_from(self.mulligan).unwrap_or(Mulligan::Unspecified) {
             Mulligan::First if taken > 0 => return illegal("only one mulligan with these rules"),
@@ -643,7 +643,7 @@ impl Table {
         Ok(done)
     }
 
-    fn keep(&mut self, seat: Seat, bottom: &[Id]) -> Result<Happened> {
+    pub(crate) fn keep(&mut self, seat: Seat, bottom: &[Id]) -> Result<Happened> {
         let p = self.player(seat);
         ensure(!p.kept, "you have kept your hand")?;
         let due = if self.mulligan == Mulligan::London as i32 {
